@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import IconClose from '@/renderer/components/icons/IconClose.vue';
-import { useNotifications } from '@/renderer/composables/useNotifications';
+import { useNotifications } from '@/renderer/composables/ui/useNotifications';
 
 const { notifications, dismiss, pause, resume } = useNotifications();
 </script>

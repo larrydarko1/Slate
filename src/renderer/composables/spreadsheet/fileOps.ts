@@ -10,7 +10,7 @@ import { nextTick } from 'vue';
 import { parseSlateDocument } from '@/renderer/composables/spreadsheet/documentSchema';
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
-import { notify } from '@/renderer/composables/useNotifications';
+import { notify } from '@/renderer/composables/ui/useNotifications';
 import { createDefaultCanvas } from '@/renderer/types/spreadsheet';
 import type { IpcErrorCode } from '@/schemas/errors';
 

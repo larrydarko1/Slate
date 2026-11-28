@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { nextTick } from 'vue';
 
 import NotificationCenter from '@/renderer/components/NotificationCenter.vue';
-import { notify, useNotifications } from '@/renderer/composables/useNotifications';
+import { notify, useNotifications } from '@/renderer/composables/ui/useNotifications';
 
 const { notifications, dismiss, resume } = useNotifications();
 
