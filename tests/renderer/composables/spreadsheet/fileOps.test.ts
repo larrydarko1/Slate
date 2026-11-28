@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 
-import { notify } from '@/renderer/composables/useNotifications';
+import { notify } from '@/renderer/composables/ui/useNotifications';
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
 import { stubElectronApi as stubApi } from '@test-utils';
 

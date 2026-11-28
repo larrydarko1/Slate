@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { notify, useNotifications } from '@/renderer/composables/useNotifications';
+import { notify, useNotifications } from '@/renderer/composables/ui/useNotifications';
 
 const { notifications, dismiss, pause, resume } = useNotifications();
 
