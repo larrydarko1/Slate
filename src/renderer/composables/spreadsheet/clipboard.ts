@@ -84,7 +84,7 @@ export function createClipboard(state: SpreadsheetCoreState, deps: ClipboardDeps
         try {
             await navigator.clipboard.writeText(tsvRows.join('\n'));
         } catch {
-            /* ignore – internal clipboard still works */
+            // The copy kept above still pastes inside Slate; only other apps miss it
         }
     }
 
@@ -110,7 +110,7 @@ export function createClipboard(state: SpreadsheetCoreState, deps: ClipboardDeps
                         .map((line): { raw: string }[] => line.split('\t').map((v): { raw: string } => ({ raw: v })));
                 }
             } catch {
-                /* clipboard read blocked */
+                // A refused read leaves nothing to paste, the same as an empty clipboard
             }
         }
 
