@@ -3,13 +3,6 @@
 name: Node setup
 description: Install Node 24 with an npm cache and restore dependencies from the lockfile.
 
-inputs:
-    ignore-scripts:
-        description: >
-            Skip lifecycle scripts during install. Set this for jobs that only need JavaScript on disk.
-        required: false
-        default: 'false'
-
 runs:
     using: composite
 
@@ -20,5 +13,5 @@ runs:
               cache: npm
 
         - name: Install dependencies
-          run: npm ci ${{ inputs.ignore-scripts == 'true' && '--ignore-scripts' || '' }}
+          run: npm ci
           shell: bash
