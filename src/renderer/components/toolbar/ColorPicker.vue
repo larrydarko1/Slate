@@ -162,7 +162,7 @@ function onCustomColor(e: Event): void {
     box-shadow: $shadow-popover;
     padding: $space-3;
     z-index: $z-popover;
-    width: $size-31;
+    width: $size-32;
 
     &.dropdown-anchor-right {
         left: auto;
