@@ -16,6 +16,10 @@ const ss = useSpreadsheet();
 
 // Asked through the main process's message box: a native confirm() would freeze the window.
 const handleNewFile = async (): Promise<void> => {
+    if (!ss.isDirty.value) {
+        ss.newFile();
+        return;
+    }
     const confirmed = await window.electronAPI?.showConfirmDialog({
         message: 'Create a new file?',
         detail: 'Any unsaved changes will be lost.',
@@ -84,8 +88,11 @@ function isTextField(target: EventTarget | null): boolean {
 provide(SPREADSHEET_KEY, ss);
 
 onMounted((): void => {
-    // A blank canvas with nothing on it gives the user nowhere to start.
-    if (ss.tables.value.length === 0) ss.addTable();
+    // A blank canvas gives the user nowhere to start, and the table put there is not their work to lose
+    if (ss.tables.value.length === 0) {
+        ss.addTable();
+        ss.isDirty.value = false;
+    }
 
     // Files the OS opened with Slate: a double-click, Open with, or a drop on the Dock icon
     window.electronAPI?.onOpenFile((filePath: string): void => {
