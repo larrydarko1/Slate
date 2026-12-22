@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 
 import {
     dateToSerial,
@@ -56,6 +56,14 @@ describe('setDateLocale', () => {
         expect(parseDate('12/11/2026')).toBe(dateToSerial(2026, 11, 12));
         expect(parseDate('13/11/2026')).toBe(dateToSerial(2026, 11, 13));
         expect(formatDate(dateToSerial(2026, 11, 13))).toBe('13/11/2026');
+    });
+
+    it('works out the order once, not for every date it reads or writes', () => {
+        setDateLocale('it-IT');
+        const formatters = vi.spyOn(Intl, 'DateTimeFormat');
+        for (let day = 1; day <= 28; day++) formatDate(parseDate(`${String(day)}/03/2026`) ?? 0);
+        expect(formatters).not.toHaveBeenCalled();
+        formatters.mockRestore();
     });
 
     it('goes back to the default order when cleared', () => {

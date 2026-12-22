@@ -19,6 +19,9 @@ const NUMERIC_DATE = /^(\d{1,4})\s?[/.-]\s?(\d{1,2})\s?[/.-]\s?(\d{1,4})\.?$/;
 // The system locale, set at startup. Unset, Intl's own default stands in: in
 // Electron that follows the UI language and not the region.
 let systemLocale: string | undefined;
+// Worked out once per locale: every text cell an import types is tried as a date,
+// and building a formatter for each took ten seconds over 250,000 cells
+let dateOrder: DateOrder = localeDateOrder();
 
 /**
  * The serial for a calendar date. Out-of-range parts roll over the way
@@ -43,6 +46,7 @@ export function todaySerial(now: Date = new Date()): number {
 /** Sets the locale dates are read and written in; '' goes back to Intl's default. */
 export function setDateLocale(locale: string): void {
     systemLocale = locale === '' ? undefined : locale;
+    dateOrder = localeDateOrder();
 }
 
 /**
@@ -52,7 +56,7 @@ export function setDateLocale(locale: string): void {
  * April 3 in the US. The year must have four digits and the date must exist:
  * 31/02/2026 is not a date.
  */
-export function parseDate(text: string, order: DateOrder = localeDateOrder()): number | null {
+export function parseDate(text: string, order: DateOrder = dateOrder): number | null {
     const [, a = '', b = '', c = ''] = NUMERIC_DATE.exec(text.trim()) ?? [];
     if (a === '') return null;
 
@@ -75,7 +79,7 @@ export function parseDate(text: string, order: DateOrder = localeDateOrder()): n
  * A serial written as a date the way `order` reads it back: 2026-03-04 for
  * YMD, 04/03/2026 for DMY, 03/04/2026 for MDY. A fraction of a day is dropped.
  */
-export function formatDate(serial: number, order: DateOrder = localeDateOrder()): string {
+export function formatDate(serial: number, order: DateOrder = dateOrder): string {
     const { year, month, day } = serialToDate(serial);
     const yyyy = String(year).padStart(4, '0');
     const mm = String(month).padStart(2, '0');
