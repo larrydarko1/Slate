@@ -130,7 +130,7 @@ describe('fileOps', () => {
             const api = stubApi({
                 importCsv: vi.fn().mockResolvedValue({
                     success: true,
-                    imported: { name: 'Paths', rows: [['\\'.repeat(MAX_SLATE_CHARS / 2 + 1)]] },
+                    imported: { name: 'Paths', rows: [['\\'.repeat(MAX_SLATE_CHARS / 2 + 1)]], decimalMark: '.' },
                 }),
             });
             await ss.importCsv();
@@ -436,9 +436,10 @@ describe('fileOps', () => {
     describe('importing a CSV', () => {
         it('adds the picked file as a table', async () => {
             stubApi({
-                importCsv: vi
-                    .fn()
-                    .mockResolvedValue({ success: true, imported: { name: 'Jobs', rows: [['Company'], ['Klarna']] } }),
+                importCsv: vi.fn().mockResolvedValue({
+                    success: true,
+                    imported: { name: 'Jobs', rows: [['Company'], ['Klarna']], decimalMark: '.' },
+                }),
             });
             expect(await ss.importCsv()).toBe(true);
             expect(ss.tables.value.map((t) => t.name)).toEqual(['Jobs']);
@@ -469,7 +470,9 @@ describe('fileOps', () => {
             const cell = 'x'.repeat(MAX_IMPORT_BYTES / MAX_IMPORT_CELLS - 1);
             const rows = Array.from({ length: MAX_IMPORT_CELLS / 5 }, () => Array.from({ length: 5 }, () => cell));
             const api = stubApi({
-                importCsv: vi.fn().mockResolvedValue({ success: true, imported: { name: 'Big', rows } }),
+                importCsv: vi
+                    .fn()
+                    .mockResolvedValue({ success: true, imported: { name: 'Big', rows, decimalMark: '.' } }),
             });
             expect(await ss.importCsv()).toBe(true);
             expect(await ss.saveFile('/tmp/book.slate')).toBe(true);

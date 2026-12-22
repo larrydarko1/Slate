@@ -8,6 +8,7 @@ import type { ChartData, ChartOptions, TooltipItem, ChartTypeRegistry } from 'ch
 import { computed, ref, onMounted, onBeforeUnmount, type Component, type ComputedRef, type Ref } from 'vue';
 import { Bar, Line, Pie, Doughnut, Scatter, Radar } from 'vue-chartjs';
 
+import { systemNumberLocale } from '@/renderer/composables/spreadsheet/engine/numbers';
 import type { SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
 import { type ChartObject, seriesColor } from '@/renderer/types/spreadsheet';
 
@@ -189,6 +190,8 @@ export function useChartData(chart: Ref<ChartObject>, ss: SpreadsheetState): Cha
 
         const { textPrimary, textMuted, gridColor, fontFamily } = themeColors.value;
         const tickFont = { family: fontFamily, size: 11 };
+        // Chart.js writes its own axis and tooltip numbers, in the UI language unless told the region
+        const locale = systemNumberLocale();
 
         let scales: NonNullable<ChartOptions['scales']> = {};
         if (isRadar) {
@@ -217,6 +220,7 @@ export function useChartData(chart: Ref<ChartObject>, ss: SpreadsheetState): Cha
         }
 
         return {
+            ...(locale === undefined ? {} : { locale }),
             responsive: true,
             maintainAspectRatio: false,
             animation: { duration: 300 },
@@ -238,7 +242,8 @@ export function useChartData(chart: Ref<ChartObject>, ss: SpreadsheetState): Cha
                     callbacks: {
                         label: (ctx: TooltipItem<keyof ChartTypeRegistry>): string => {
                             const label = ctx.dataset.label ?? '';
-                            const val = isScatter ? `(${ctx.parsed.x}, ${ctx.parsed.y})` : ctx.formattedValue;
+                            // A scatter point's value is already "(x, y)", each in the chart's locale
+                            const val = ctx.formattedValue;
                             return label !== '' ? `${label}: ${val}` : val;
                         },
                     },

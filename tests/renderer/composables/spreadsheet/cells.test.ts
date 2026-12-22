@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach } from 'vitest';
 
 import { dateToSerial, formatDate } from '@/renderer/composables/spreadsheet/engine/dates';
+import { setNumberLocale } from '@/renderer/composables/spreadsheet/engine/numbers';
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
 
 describe('cells', () => {
@@ -127,6 +128,30 @@ describe('cells', () => {
 
             ss.setCellValue(id, 0, 0, editText);
             expect(ss.findCell(id, 0, 0)).toMatchObject({ value: before, cellType });
+        });
+
+        describe('where the decimal mark is a comma', () => {
+            afterEach(() => {
+                setNumberLocale('');
+            });
+
+            it.each([
+                ['2,0', '2,0', 'float'],
+                ['-0,25', '-0,25', 'float'],
+                ['1.234,5', '1234,5', 'float'],
+                ['12,5%', '12,5%', 'percent'],
+                ['1.234', '1234', 'integer'],
+                ['$12.50', '$12.5', 'currency_usd'],
+                ['€1.234,56', '€1234,56', 'currency_eur'],
+            ])('edits %s as %s and keeps it a %s', (typed, editText, cellType) => {
+                setNumberLocale('it-IT');
+                ss.setCellValue(id, 0, 0, typed);
+                const before = ss.findCell(id, 0, 0)?.value;
+                expect(ss.getRawValue(id, 0, 0)).toBe(editText);
+
+                ss.setCellValue(id, 0, 0, editText);
+                expect(ss.findCell(id, 0, 0)).toMatchObject({ value: before, cellType });
+            });
         });
     });
 

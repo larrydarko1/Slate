@@ -380,6 +380,7 @@ describe('file service', () => {
                         ['Region', 'Total'],
                         ['North', '10'],
                     ],
+                    decimalMark: '.',
                 },
             });
             expect(readFile).toHaveBeenCalledWith('/tmp/Sales Q1.csv');

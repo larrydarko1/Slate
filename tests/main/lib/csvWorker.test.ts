@@ -31,9 +31,13 @@ afterEach(() => {
 describe('readCsvInWorker', () => {
     it('hands the worker the bytes and answers with the rows it posts back', async () => {
         script.code = replyWith(
-            "{ success: true, rows: [[String(require('worker_threads').workerData.length), 'rows']] }",
+            "{ success: true, rows: [[String(require('worker_threads').workerData.length), 'rows']], decimalMark: ',' }",
         );
-        await expect(readCsvInWorker(BYTES)).resolves.toEqual({ success: true, rows: [['4', 'rows']] });
+        await expect(readCsvInWorker(BYTES)).resolves.toEqual({
+            success: true,
+            rows: [['4', 'rows']],
+            decimalMark: ',',
+        });
     });
 
     it('answers with the refusal the worker posts back', async () => {
@@ -42,7 +46,8 @@ describe('readCsvInWorker', () => {
     });
 
     it.each([
-        ['a cell that is not text', '{ success: true, rows: [[1]] }'],
+        ['a cell that is not text', "{ success: true, rows: [[1]], decimalMark: '.' }"],
+        ['a decimal mark the parser never gives', "{ success: true, rows: [['1']], decimalMark: ' ' }"],
         ['an error code the parser never gives', "{ success: false, error: 'NOT_FOUND' }"],
     ])('rejects a reply with %s', async (_case, message) => {
         script.code = replyWith(message);

@@ -68,10 +68,11 @@ describe('useRowWindow', () => {
 
     beforeEach(() => {
         ss = useSpreadsheet();
-        ss.addImportedTable(
-            'Big',
-            Array.from({ length: ROW_COUNT }, (_, ri) => [`r${ri}`, '']),
-        );
+        ss.addImportedTable({
+            name: 'Big',
+            rows: Array.from({ length: ROW_COUNT }, (_, ri) => [`r${ri}`, '']),
+            decimalMark: null,
+        });
         table = ref(ss.tables.value[0]!);
         id = table.value.id;
         ss.moveTable(id, 0, 0);

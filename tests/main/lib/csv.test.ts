@@ -24,14 +24,15 @@ describe('readCsv', () => {
                 ['a', 'b'],
                 ['1', '2'],
             ],
+            decimalMark: '.',
         });
     });
 
     it.each([
-        ['a quoted comma', '"Smith, J",5', [['Smith, J', '5']]],
-        ['a line break inside quotes', '"two\nlines",5', [['two\nlines', '5']]],
-        ['a doubled quote', '"say ""hi""",5', [['say "hi"', '5']]],
-        ['a byte order mark', '\uFEFFa,b', [['a', 'b']]],
+        ['a quoted comma', '"Smith, J",5', [['Smith, J', '5']], '.'],
+        ['a line break inside quotes', '"two\nlines",5', [['two\nlines', '5']], '.'],
+        ['a doubled quote', '"say ""hi""",5', [['say "hi"', '5']], '.'],
+        ['a byte order mark', '\uFEFFa,b', [['a', 'b']], '.'],
         [
             'Windows line endings',
             'a,b\r\n1,2\r\n',
@@ -39,6 +40,7 @@ describe('readCsv', () => {
                 ['a', 'b'],
                 ['1', '2'],
             ],
+            '.',
         ],
         [
             'semicolons',
@@ -47,6 +49,7 @@ describe('readCsv', () => {
                 ['a', 'b'],
                 ['1,5', '2'],
             ],
+            ',',
         ],
         [
             'tabs',
@@ -55,20 +58,21 @@ describe('readCsv', () => {
                 ['a', 'b'],
                 ['1', '2'],
             ],
+            null,
         ],
-        ['semicolons around a blank line', 'a;b\n\n1;2\n', [['a', 'b'], [''], ['1', '2']]],
-        ['a single column', 'name\nAda\n', [['name'], ['Ada']]],
-        ['a formula, kept as written', '=SUM(A1:A2),1', [['=SUM(A1:A2)', '1']]],
-    ])('reads %s', (_case, text, rows) => {
-        expect(read(text)).toEqual({ success: true, rows });
+        ['semicolons around a blank line', 'a;b\n\n1;2\n', [['a', 'b'], [''], ['1', '2']], ','],
+        ['a single column', 'name\nAda\n', [['name'], ['Ada']], '.'],
+        ['a formula, kept as written', '=SUM(A1:A2),1', [['=SUM(A1:A2)', '1']], '.'],
+    ] as const)('reads %s', (_case, text, rows, decimalMark) => {
+        expect(read(text)).toEqual({ success: true, rows, decimalMark });
     });
 
     it('keeps rows of different lengths as they are', () => {
-        expect(read('a,b,c\n1\n')).toEqual({ success: true, rows: [['a', 'b', 'c'], ['1']] });
+        expect(read('a,b,c\n1\n')).toEqual({ success: true, rows: [['a', 'b', 'c'], ['1']], decimalMark: '.' });
     });
 
     it('drops blank lines at the end and keeps those between rows', () => {
-        expect(read('a\n\nb\n\n\n')).toEqual({ success: true, rows: [['a'], [''], ['b']] });
+        expect(read('a\n\nb\n\n\n')).toEqual({ success: true, rows: [['a'], [''], ['b']], decimalMark: '.' });
     });
 
     it('refuses a quoted field that is never closed', () => {
@@ -98,17 +102,17 @@ describe('readCsv', () => {
 
     describe('encodings', () => {
         it('reads UTF-8 without a byte order mark', () => {
-            expect(read('café,naïve\n')).toEqual({ success: true, rows: [['café', 'naïve']] });
+            expect(read('café,naïve\n')).toEqual({ success: true, rows: [['café', 'naïve']], decimalMark: '.' });
         });
 
         it('reads a file that is not valid UTF-8 as Windows-1252', () => {
             const bytes = Uint8Array.from([0x63, 0x61, 0x66, 0xe9, 0x2c, 0x80, 0x35, 0x2c, 0x93, 0x71, 0x94]);
-            expect(readCsv(bytes)).toEqual({ success: true, rows: [['café', '€5', '“q”']] });
+            expect(readCsv(bytes)).toEqual({ success: true, rows: [['café', '€5', '“q”']], decimalMark: '.' });
         });
 
         it('reads the whole file as Windows-1252 when one byte is not UTF-8', () => {
             const bytes = Uint8Array.from([...new TextEncoder().encode('é,'), 0xe9]);
-            expect(readCsv(bytes)).toEqual({ success: true, rows: [['Ã©', 'é']] });
+            expect(readCsv(bytes)).toEqual({ success: true, rows: [['Ã©', 'é']], decimalMark: '.' });
         });
 
         it.each([
@@ -121,6 +125,7 @@ describe('readCsv', () => {
                     ['a', 'é'],
                     ['1', '€'],
                 ],
+                decimalMark: null,
             });
         });
     });

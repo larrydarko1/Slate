@@ -157,7 +157,7 @@ export function register(ipc: IpcMain, getWindows: () => BrowserWindow[]): void 
             if (!parsed.success) return parsed;
 
             const name = path.basename(filePath, path.extname(filePath));
-            return { success: true, imported: { name, rows: parsed.rows } };
+            return { success: true, imported: { name, rows: parsed.rows, decimalMark: parsed.decimalMark } };
         } catch (err) {
             return ipcFailure('file file:importCsv', err);
         }

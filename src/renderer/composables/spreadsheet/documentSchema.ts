@@ -222,7 +222,8 @@ function inferCellType(value: Cell['value']): CellDataType {
     if (value === null) return 'empty';
     if (typeof value === 'boolean') return 'boolean';
     if (typeof value === 'number') return Number.isInteger(value) ? 'integer' : 'float';
-    return detectType(value).type;
+    // A file is the same file in every region, so its numbers are read with a point
+    return detectType(value, { decimalMark: '.' }).type;
 }
 
 /** A chart with its legacy data source rewritten as range references, or dropped if its table is gone. */

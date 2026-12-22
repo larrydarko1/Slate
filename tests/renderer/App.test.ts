@@ -79,7 +79,7 @@ describe('App', () => {
         it('imports a CSV as a new table', async () => {
             vi.mocked(api.importCsv).mockResolvedValue({
                 success: true,
-                imported: { name: 'Jobs', rows: [['Company'], ['Klarna']] },
+                imported: { name: 'Jobs', rows: [['Company'], ['Klarna']], decimalMark: '.' },
             });
             await byTitle('Import CSV').trigger('click');
             await flushPromises();

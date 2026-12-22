@@ -11,8 +11,17 @@
 
 import type { IpcErrorCode } from '@/schemas/errors';
 
-/** The file's rows as text, every cell as written, and its name without the extension. */
-type ImportedCsv = { name: string; rows: string[][] };
+/** The mark a number's decimal part follows: 1.5 or 1,5. */
+export type DecimalMark = '.' | ',';
+
+/**
+ * The file's rows as text, every cell as written, and its name without the extension.
+ * `decimalMark` is how the file writes numbers, read from its separator: a comma
+ * file writes 1,234.5, a semicolon file 1.234,5, because a semicolon is what a
+ * spreadsheet saves with where the comma is the decimal mark. Null for any other
+ * separator, which says nothing, so the system's convention reads it.
+ */
+export type ImportedCsv = { name: string; rows: string[][]; decimalMark: DecimalMark | null };
 
 export type CsvImportErrorCode = IpcErrorCode | (typeof CSV_PARSE_ERRORS)[number];
 

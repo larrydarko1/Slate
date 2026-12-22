@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 
 import {
     detectType,
@@ -13,6 +13,11 @@ import {
     type CellDataType,
 } from '@/renderer/composables/spreadsheet/engine/cellTypes';
 import { dateToSerial, formatDate } from '@/renderer/composables/spreadsheet/engine/dates';
+import { setNumberLocale } from '@/renderer/composables/spreadsheet/engine/numbers';
+
+afterEach(() => {
+    setNumberLocale('');
+});
 
 describe('detectType', () => {
     // Empty / null
@@ -116,6 +121,45 @@ describe('detectType', () => {
         const result = detectType(input);
         expect(result.type).toBe('text');
         expect(result.numericValue).toBeNull();
+    });
+
+    it.each([
+        ['1,234', 'integer', 1234],
+        ['1,234.5', 'float', 1234.5],
+        ['1,234.5%', 'percent', 12.345],
+    ] as const)('reads %s, grouped the way the US writes it', (input, type, numericValue) => {
+        expect(detectType(input)).toMatchObject({ type, numericValue });
+    });
+
+    it('leaves a comma decimal as text where the decimal mark is a point', () => {
+        expect(detectType('1,5').type).toBe('text');
+    });
+
+    describe('where the decimal mark is a comma', () => {
+        it.each([
+            ['1,5', 'float', 1.5],
+            ['-0,25', 'float', -0.25],
+            ['1.234,5', 'float', 1234.5],
+            ['1.234', 'integer', 1234],
+            ['12,5%', 'percent', 0.125],
+            ['€1.234,56', 'currency_eur', 1234.56],
+            ['$1,234.56', 'currency_usd', 1234.56],
+        ] as const)('reads %s as a %s', (input, type, numericValue) => {
+            setNumberLocale('it-IT');
+            expect(detectType(input)).toMatchObject({ type, numericValue });
+        });
+
+        it('leaves a point decimal as text, rather than reading it as thousands', () => {
+            setNumberLocale('it-IT');
+            expect(detectType('1.5').type).toBe('text');
+        });
+    });
+
+    it("reads a file's convention when given it, whatever the system's", () => {
+        expect(detectType('1.234,5', { decimalMark: ',' })).toMatchObject({ type: 'float', numericValue: 1234.5 });
+        expect(detectType('12,5%', { decimalMark: ',' })).toMatchObject({ type: 'percent', numericValue: 0.125 });
+        setNumberLocale('it-IT');
+        expect(detectType('1,234.5', { decimalMark: '.' })).toMatchObject({ type: 'float', numericValue: 1234.5 });
     });
 });
 
@@ -267,6 +311,24 @@ describe('formatCellDisplay numeric formatting', () => {
     it('formats boolean', () => {
         expect(formatCellDisplay(1, 'boolean')).toBe('TRUE');
         expect(formatCellDisplay(0, 'boolean')).toBe('FALSE');
+    });
+
+    it('writes decimals with the decimal mark of the region', () => {
+        setNumberLocale('it-IT');
+        expect(formatCellDisplay(3.14159, 'float')).toBe('3,14');
+        expect(formatCellDisplay(5, 'float')).toBe('5,0');
+        expect(formatCellDisplay(3.14159, 'float', 3)).toBe('3,142');
+        expect(formatCellDisplay(0.125, 'percent')).toBe('12,5%');
+        expect(formatCellDisplay(0.125, 'percent', 2)).toBe('12,50%');
+        expect(formatCellDisplay(2.5, 'stepper')).toBe('2,5');
+        expect(formatCellDisplay(2.5, 'stepper', 2)).toBe('2,50');
+        expect(formatCellDisplay(1234, 'integer')).toBe('1234');
+    });
+
+    it('keeps each currency in its own convention, whatever the region', () => {
+        setNumberLocale('it-IT');
+        expect(formatCellDisplay(1234.5, 'currency_usd')).toBe('$1,234.50');
+        expect(formatCellDisplay(1234.5, 'currency_eur')).toBe('€1.234,50');
     });
 });
 

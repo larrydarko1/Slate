@@ -12,7 +12,7 @@ import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/help
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
 import { notify } from '@/renderer/composables/ui/useNotifications';
 import { createDefaultCanvas } from '@/renderer/types/spreadsheet';
-import { type CsvImportErrorCode, MAX_IMPORT_BYTES, MAX_IMPORT_CELLS } from '@/schemas/csv';
+import { type CsvImportErrorCode, type ImportedCsv, MAX_IMPORT_BYTES, MAX_IMPORT_CELLS } from '@/schemas/csv';
 import type { IpcErrorCode } from '@/schemas/errors';
 import { MAX_SLATE_CHARS } from '@/schemas/file';
 
@@ -30,7 +30,7 @@ type FileOpsDeps = {
     recalculateMaxZ: SpreadsheetHelpers['recalculateMaxZ'];
     revealHiddenContent: () => void;
     clearUndoHistory: () => void;
-    addImportedTable: (name: string, rows: string[][]) => void;
+    addImportedTable: (imported: ImportedCsv) => void;
 };
 
 /** What the user is told for each code the file handlers answer with. */
@@ -199,7 +199,7 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
         }
         if (result.imported === null) return false;
 
-        deps.addImportedTable(result.imported.name, result.imported.rows);
+        deps.addImportedTable(result.imported);
         return true;
     }
 

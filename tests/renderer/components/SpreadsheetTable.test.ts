@@ -529,10 +529,11 @@ describe('SpreadsheetTable', () => {
         beforeEach(() => {
             wrapper.unmount();
             ss = useSpreadsheet();
-            ss.addImportedTable(
-                'Big',
-                Array.from({ length: 1000 }, (_, ri) => [`r${ri}`]),
-            );
+            ss.addImportedTable({
+                name: 'Big',
+                rows: Array.from({ length: 1000 }, (_, ri) => [`r${ri}`]),
+                decimalMark: null,
+            });
             id = ss.tables.value[0]!.id;
             ss.moveTable(id, 0, 0);
             wrapper = mountTable();

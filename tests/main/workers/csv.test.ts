@@ -33,6 +33,7 @@ describe('CSV worker thread', () => {
                 ['a', 'b'],
                 ['1', '2'],
             ],
+            decimalMark: '.',
         });
     });
 

@@ -11,10 +11,11 @@ import { createTableReorder } from '@/renderer/composables/spreadsheet/tableReor
 import { createTableSort } from '@/renderer/composables/spreadsheet/tableSort';
 import type { Cell, SpreadsheetTable, MergedRegion } from '@/renderer/types/spreadsheet';
 import { generateId, createEmptyCell, createDefaultTable } from '@/renderer/types/spreadsheet';
+import type { ImportedCsv } from '@/schemas/csv';
 
 export type SpreadsheetTables = {
     addTable: () => void;
-    addImportedTable: (name: string, rows: string[][]) => void;
+    addImportedTable: (imported: ImportedCsv) => void;
     removeTable: (tableId: string) => void;
     renameTable: (tableId: string, name: string) => void;
     moveTable: (tableId: string, x: number, y: number) => void;
@@ -64,8 +65,12 @@ export function createTables(state: SpreadsheetCoreState, deps: TablesDeps): Spr
         placeTable(createDefaultTable(0, 0, `Table ${state.counters.tableCount}`));
     }
 
-    /** A table of `rows` read as if typed, short rows padded with empty cells, the first row its header. */
-    function addImportedTable(name: string, rows: string[][]): void {
+    /**
+     * A table of the file's rows read as if typed, numbers in the file's own
+     * convention, short rows padded with empty cells, the first row its header.
+     */
+    function addImportedTable({ name, rows, decimalMark }: ImportedCsv): void {
+        const options = decimalMark === null ? {} : { decimalMark };
         deps.pushUndo();
         state.counters.tableCount++;
         let columnCount = 0;
@@ -78,7 +83,7 @@ export function createTables(state: SpreadsheetCoreState, deps: TablesDeps): Spr
             zIndex: 0,
             columns: Array.from({ length: columnCount }, () => ({ id: generateId('col'), width: 120 })),
             rows: rows.map((row): Cell[] =>
-                Array.from({ length: columnCount }, (_, col): Cell => toTypedValue(row[col] ?? '')),
+                Array.from({ length: columnCount }, (_, col): Cell => toTypedValue(row[col] ?? '', options)),
             ),
             headerRows: 1,
             mergedRegions: [],

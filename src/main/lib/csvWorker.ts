@@ -5,8 +5,9 @@
  * was measured on, and an older laptop is slower. On the main process every
  * window, menu and IPC reply waits that long; on a worker, only the import does.
  * The worker gets a copy of the bytes and posts back the rows, which are checked
- * before use, since a message from another thread arrives untyped. A worker still running after PARSE_TIMEOUT_MS is stopped, so a
- * parse that never ends cannot leave the import waiting forever.
+ * before use, since a message from another thread arrives untyped. A worker
+ * still running after PARSE_TIMEOUT_MS is stopped, so a parse that never ends
+ * cannot leave the import waiting forever.
  */
 import path from 'path';
 import { Worker } from 'worker_threads';
@@ -17,7 +18,11 @@ import type { ParsedCsv } from '@/main/lib/csv';
 import { CSV_PARSE_ERRORS } from '@/schemas/csv';
 
 const replySchema: z.ZodType<ParsedCsv> = z.discriminatedUnion('success', [
-    z.object({ success: z.literal(true), rows: z.array(z.array(z.string())) }),
+    z.object({
+        success: z.literal(true),
+        rows: z.array(z.array(z.string())),
+        decimalMark: z.enum(['.', ',']).nullable(),
+    }),
     z.object({ success: z.literal(false), error: z.enum(CSV_PARSE_ERRORS) }),
 ]);
 

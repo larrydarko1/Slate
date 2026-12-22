@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Import CSV, in the toolbar. Pick a `.csv`, `.tsv` or `.txt` file and it becomes a new table on the current canvas, named after the file (with a number added if a table already has that name), its first row the header. Commas, semicolons and tabs are recognised, and a quoted field may hold any of them or a line break. Each field is read as if it had been typed, so numbers, dates and TRUE or FALSE get their types; a field starting with `=` stays text rather than becoming a formula. One undo removes the table. A file over 20 MB or 250,000 cells, an empty file, or one with a quoted field that is never closed is refused with the reason. A file saved as UTF-8 or UTF-16 is read as such, and any other file as Windows-1252, the encoding Excel on Windows uses, so accented letters, curly quotes and € come through.
+- Import CSV, in the toolbar. Pick a `.csv`, `.tsv` or `.txt` file and it becomes a new table on the current canvas, named after the file (with a number added if a table already has that name), its first row the header. Commas, semicolons and tabs are recognised, and a quoted field may hold any of them or a line break. Each field is read as if it had been typed, so numbers, dates and TRUE or FALSE get their types, numbers by the file's own convention: 1,234.5 in a comma-separated file, 1.234,5 in a semicolon-separated one, as spreadsheets in Italy, Germany or France save them, whatever region the computer is set to; a field starting with `=` stays text rather than becoming a formula. One undo removes the table. A file over 20 MB or 250,000 cells, an empty file, or one with a quoted field that is never closed is refused with the reason. A file saved as UTF-8 or UTF-16 is read as such, and any other file as Windows-1252, the encoding Excel on Windows uses, so accented letters, curly quotes and € come through.
 
 ### Changed
 
@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A workbook too large to save now says so, and that the limit is 50 MB. It used to say Slate could only read and write .slate files.
+- Decimals follow the region the computer is set to. Where a decimal is written with a comma, as in Italy, Germany or France, typing or pasting 1,5 now gives the number 1.5 instead of text, 12,5% a percent, and decimals show and edit as 1,5. Numbers grouped in thousands, such as 1,234,567 in the US or 1.234.567 in Italy, are numbers too. Euro and dollar amounts keep their own convention everywhere, and a saved file opens with the same values in any region.
 - Opening a cell to edit it and pressing Enter no longer changes its type. A $12.50 came back as a plain 12.5, 50% as 0.5, TRUE as 1 and 2.0 as 2.
 
 ## [2.1.0] - 2026-11-17

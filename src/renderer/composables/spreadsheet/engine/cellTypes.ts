@@ -1,10 +1,13 @@
 /**
  * cellTypes — type detection, formatting, and hierarchy for cell values.
  * Owns: CellDataType, detectType, formatCellDisplay, formatEditText, resolveType, getTypeLabel, isCheckedValue.
- * Does NOT own: formula parsing (parser.ts), evaluation (evaluator.ts).
+ * Does NOT own: formula parsing (parser.ts), evaluation (evaluator.ts), reading and
+ * writing plain numbers in the system's decimal mark (numbers.ts).
  */
 
 import { formatDate, parseDate } from '@/renderer/composables/spreadsheet/engine/dates';
+import { parsePlainNumber, toLocalDecimal } from '@/renderer/composables/spreadsheet/engine/numbers';
+import type { DecimalMark } from '@/schemas/csv';
 
 export type CellDataType =
     | 'integer'
@@ -26,6 +29,9 @@ type TypedValue = {
     numericValue: number | null; // underlying number (null for text/empty)
     rawInput: string; // what the user originally typed
 };
+
+/** `decimalMark` reads numbers by a file's convention instead of the system's. */
+type DetectOptions = { decimalMark?: DecimalMark };
 
 /** Decimals a number shows until the cell is given its own with the toolbar buttons. */
 export const DEFAULT_DECIMAL_PLACES = 2;
@@ -50,7 +56,7 @@ const CURRENCY_EUR_PATTERNS = [
 ];
 
 // Detect the type of a raw input string and extract its components.
-export function detectType(raw: string): TypedValue {
+export function detectType(raw: string, options: DetectOptions = {}): TypedValue {
     if (raw === '') return { type: 'empty', numericValue: null, rawInput: '' };
 
     const trimmed = raw.trim();
@@ -76,21 +82,15 @@ export function detectType(raw: string): TypedValue {
     }
 
     // Percentage (e.g. 50%, 12.5%, -3%)
-    if (/^-?\d+(\.\d+)?%$/.test(trimmed)) {
-        const num = parseFloat(trimmed) / 100;
-        if (!isNaN(num)) return { type: 'percent', numericValue: num, rawInput: trimmed };
+    if (trimmed.endsWith('%')) {
+        const percent = parsePlainNumber(trimmed.slice(0, -1), options.decimalMark);
+        if (percent !== null) return { type: 'percent', numericValue: percent.value / 100, rawInput: trimmed };
     }
 
-    // Integer (no decimal point, no leading zeros except "0" itself)
-    if (/^-?\d+$/.test(trimmed)) {
-        const parsed = parseInt(trimmed, 10);
-        if (!isNaN(parsed)) return { type: 'integer', numericValue: parsed, rawInput: trimmed };
-    }
-
-    // Float
-    if (/^-?\d+\.\d+$/.test(trimmed) || /^-?\.\d+$/.test(trimmed)) {
-        const parsed = parseFloat(trimmed);
-        if (!isNaN(parsed)) return { type: 'float', numericValue: parsed, rawInput: trimmed };
+    // 1,234 and 1,234.5 in the US, 1.234 and 1.234,5 in Italy
+    const plain = parsePlainNumber(trimmed, options.decimalMark);
+    if (plain !== null) {
+        return { type: plain.isWhole ? 'integer' : 'float', numericValue: plain.value, rawInput: trimmed };
     }
 
     // Date (2026-03-04, or 04/03/2026 in the locale's day/month order), held
@@ -248,16 +248,16 @@ export function formatEditText(value: number, type: CellDataType): string {
             return formatDate(value);
         // Rounded to 15 digits, or 7% would edit as 7.000000000000001%
         case 'percent':
-            return `${toPlainNumber(Number((value * 100).toPrecision(15)))}%`;
+            return `${toLocalDecimal(toPlainNumber(Number((value * 100).toPrecision(15))))}%`;
         case 'currency_usd':
             return `${sign}$${digits}`;
         case 'currency_eur':
             return `${sign}€${digits.replace('.', ',')}`;
         // A decimal keeps its point, or 2.0 would come back a whole number
         case 'float':
-            return Number.isInteger(value) ? `${sign}${digits}.0` : `${sign}${digits}`;
+            return toLocalDecimal(Number.isInteger(value) ? `${sign}${digits}.0` : `${sign}${digits}`);
         default:
-            return `${sign}${digits}`;
+            return toLocalDecimal(`${sign}${digits}`);
     }
 }
 
@@ -338,11 +338,11 @@ function formatValue(value: number | null, type: CellDataType, decimalPlaces?: n
             return Math.round(value).toString();
 
         case 'float': {
-            if (decimalPlaces !== undefined) return value.toFixed(decimalPlaces);
+            if (decimalPlaces !== undefined) return toLocalDecimal(value.toFixed(decimalPlaces));
             const rounded = parseFloat(value.toFixed(DEFAULT_DECIMAL_PLACES));
             // A decimal keeps its point even when it rounds to a whole number
-            if (Number.isInteger(rounded)) return rounded.toFixed(1);
-            return rounded.toString();
+            if (Number.isInteger(rounded)) return toLocalDecimal(rounded.toFixed(1));
+            return toLocalDecimal(rounded.toString());
         }
 
         case 'currency_usd': {
@@ -367,8 +367,8 @@ function formatValue(value: number | null, type: CellDataType, decimalPlaces?: n
 
         case 'percent': {
             const pct = value * 100;
-            if (decimalPlaces !== undefined) return `${pct.toFixed(decimalPlaces)}%`;
-            return `${parseFloat(pct.toFixed(DEFAULT_DECIMAL_PLACES))}%`;
+            if (decimalPlaces !== undefined) return `${toLocalDecimal(pct.toFixed(decimalPlaces))}%`;
+            return `${toLocalDecimal(String(parseFloat(pct.toFixed(DEFAULT_DECIMAL_PLACES))))}%`;
         }
 
         case 'boolean':
@@ -379,8 +379,8 @@ function formatValue(value: number | null, type: CellDataType, decimalPlaces?: n
 
         // Its step can make a decimal of it, and 42 is still shown as 42
         case 'stepper':
-            if (decimalPlaces !== undefined) return value.toFixed(decimalPlaces);
-            return parseFloat(value.toFixed(DEFAULT_DECIMAL_PLACES)).toString();
+            if (decimalPlaces !== undefined) return toLocalDecimal(value.toFixed(decimalPlaces));
+            return toLocalDecimal(parseFloat(value.toFixed(DEFAULT_DECIMAL_PLACES)).toString());
 
         default:
             return value.toString();

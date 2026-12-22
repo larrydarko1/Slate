@@ -10,16 +10,18 @@
  * which separator the file uses (comma, semicolon, tab). This module owns what
  * Slate accepts: trailing blank lines are dropped, blank lines between rows are
  * kept, an unclosed quote is refused, and so is a file over MAX_IMPORT_CELLS.
+ * The separator also says which decimal mark the file's numbers use.
  * Runs in main so the renderer only ever receives rows.
  */
 import { isUtf8 } from 'buffer';
 
 import Papa from 'papaparse';
 
-import { type CSV_PARSE_ERRORS, MAX_IMPORT_CELLS } from '@/schemas/csv';
+import { type CSV_PARSE_ERRORS, type DecimalMark, MAX_IMPORT_CELLS } from '@/schemas/csv';
 
 export type ParsedCsv =
-    { success: true; rows: string[][] } | { success: false; error: (typeof CSV_PARSE_ERRORS)[number] };
+    | { success: true; rows: string[][]; decimalMark: DecimalMark | null }
+    | { success: false; error: (typeof CSV_PARSE_ERRORS)[number] };
 
 const DELIMITER_SAMPLE_ROWS = 100;
 
@@ -36,20 +38,28 @@ function detectEncoding(bytes: Uint8Array): string {
 }
 
 function parseCsv(text: string): ParsedCsv {
-    const result = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text), skipEmptyLines: false });
+    const delimiter = guessDelimiter(text);
+    const result = Papa.parse<string[]>(text, { delimiter, skipEmptyLines: false });
     if (result.errors.some((error) => error.code === 'MissingQuotes')) return { success: false, error: 'MALFORMED' };
 
     const rows = dropTrailingBlankRows(result.data);
     if (rows.length === 0) return { success: false, error: 'EMPTY' };
 
     if (rows.length * widestRowLength(rows) > MAX_IMPORT_CELLS) return { success: false, error: 'TOO_LARGE' };
-    return { success: true, rows };
+    return { success: true, rows, decimalMark: decimalMarkFor(delimiter) };
 }
 
 // Guessed on the rows with text: a blank line has one field whatever the separator,
 // so left in, it makes every separator look inconsistent and Papa falls back to a comma.
 function guessDelimiter(text: string): string {
     return Papa.parse<string[]>(text, { preview: DELIMITER_SAMPLE_ROWS, skipEmptyLines: 'greedy' }).meta.delimiter;
+}
+
+// The separator is the one sign a CSV gives of its number convention: see ImportedCsv.
+function decimalMarkFor(delimiter: string): DecimalMark | null {
+    if (delimiter === ',') return '.';
+    if (delimiter === ';') return ',';
+    return null;
 }
 
 // A loop, not Math.max(...lengths): spreading a long file's rows as arguments overflows the stack.
