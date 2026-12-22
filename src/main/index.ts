@@ -58,7 +58,7 @@ function createWindow(): void {
             sandbox: true,
             spellcheck: true,
             // Read by the preload: the renderer cannot see the system's region.
-            additionalArguments: [`--date-locale=${regionalLocale(app.getSystemLocale())}`],
+            additionalArguments: [`--locale=${regionalLocale(app.getSystemLocale())}`],
         },
         backgroundColor: '#1a1a1a',
         title: '',

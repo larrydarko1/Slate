@@ -28,7 +28,7 @@ vi.mock('electron', () => ({
  */
 const loadBridge = async (): Promise<[number, string, ElectronAPI]> => {
     // Main hands the date locale over as a launch argument, before the preload runs.
-    process.argv.push('--date-locale=en-MT');
+    process.argv.push('--locale=en-MT');
     await import('@/preload/index');
     const { calls } = exposeInMainWorld.mock;
     const exposed = calls[0];
@@ -47,8 +47,8 @@ describe('preload bridge', () => {
     it('exposes exactly the documented surface — nothing more', () => {
         expect(Object.keys(api).sort()).toEqual(
             [
-                'dateLocale',
                 'importCsv',
+                'locale',
                 'log',
                 'onOpenFile',
                 'openExternal',
@@ -61,8 +61,8 @@ describe('preload bridge', () => {
         );
     });
 
-    it('hands over the date locale main launched it with', () => {
-        expect(api.dateLocale).toBe('en-MT');
+    it('hands over the locale main launched it with', () => {
+        expect(api.locale).toBe('en-MT');
     });
 
     describe('logging', () => {

@@ -37,10 +37,10 @@ export type ElectronAPI = {
     openExternal: (url: string) => Promise<ShellOpenResult>;
 
     /**
-     * The locale dates are read and written in: the system's language with its
-     * region, such as en-MT, or '' when the system did not give one.
+     * The locale dates and numbers are read and written in: the system's language
+     * with its region, such as en-MT, or '' when the system did not give one.
      */
-    dateLocale: string;
+    locale: string;
 };
 
 declare global {
