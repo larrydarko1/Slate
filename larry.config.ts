@@ -24,6 +24,8 @@ const THEMES = {
 
 export default defineConfig({
     family: 'electron',
+    frontend: 'vue',
+    styling: 'scss',
     gates: {
         // The allowlist is the one part that is this project's decision, and the goal is for it to stay
         // empty: an entry is only ever right when the fix is out of reach from here.
@@ -34,10 +36,11 @@ export default defineConfig({
             ],
         },
         // An SFC filename is PascalCase because it is the component name; everything else under src/ is
-        // camelCase. Headers: first match wins. A main-process module under lib/ or services/ owes a JSDoc
-        // block, since which external concern it owns is not derivable from its exports; a composable owes a
-        // `//` line saying what state it owns; an SFC owes nothing, since defineProps and defineEmits are the
-        // contract. The baseline counts non-blank lines without `<style>`.
+        // camelCase. Headers: first match wins. A main-process service owes `Owns:` and `Does NOT own:` lines,
+        // as every service does; a lib/ module owes a JSDoc block, since which external concern it owns is not
+        // derivable from its exports; a composable owes a `//` line saying what state it owns; an SFC owes
+        // nothing, since defineProps and defineEmits are the contract. The baseline counts non-blank lines
+        // without `<style>`.
         'code-style': {
             scan: ['src'],
             baseline: LENGTH_BASELINE,
@@ -46,7 +49,8 @@ export default defineConfig({
                 { files: /\.ts$/, style: 'camel' },
             ],
             headers: [
-                { files: /^src\/main\/(lib|services)\/.*\.ts$/, require: 'jsdoc' },
+                { files: /^src\/main\/services\/.*\.ts$/, require: 'owns' },
+                { files: /^src\/main\/lib\/.*\.ts$/, require: 'jsdoc' },
                 { files: /^src\/renderer\/composables\/.*\.ts$/, require: 'comment' },
                 { files: /\.vue$/, require: 'none' },
             ],
@@ -99,7 +103,7 @@ export default defineConfig({
         // .slate file is arbitrary JSON whose every value reaches the screen.
         'html-standards': {
             indexHtml: 'src/renderer/index.html',
-            baseScss: 'src/renderer/styles/_base.scss',
+            baseStylesheet: 'src/renderer/styles/_base.scss',
             require: ['lang', 'charset', 'appMount'],
             csp: true,
         },
@@ -126,10 +130,6 @@ export default defineConfig({
                 'packageManager',
                 'build',
             ],
-            tildeAllowed: {
-                typescript:
-                    'Its minor releases introduce new type errors, so a minor bump is a code change, not a dependency bump.',
-            },
         },
         'pipeline': {},
         'refactoring': { claudeCode: true },
