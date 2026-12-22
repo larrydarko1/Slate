@@ -1,7 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
+import { assert, describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 
 import { notify } from '@/renderer/composables/ui/useNotifications';
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
+import { MAX_IMPORT_BYTES, MAX_IMPORT_CELLS } from '@/schemas/csv';
+import { FileWriteArgsSchema } from '@/schemas/file';
 import { stubElectronApi as stubApi } from '@test-utils';
 
 // The bridge is the whole external surface of this module, so it is stubbed rather
@@ -434,7 +436,7 @@ describe('fileOps', () => {
         });
 
         it.each([
-            ['TOO_LARGE', 'Slate imports CSV files of up to 250,000 cells and 50 MB.'],
+            ['TOO_LARGE', 'Slate imports CSV files of up to 250,000 cells and 20 MB.'],
             ['MALFORMED', 'It has a quoted field that is never closed.'],
             ['EMPTY', 'The file is empty.'],
             ['ACCESS_DENIED', 'Slate does not have permission to use that file.'],
@@ -443,6 +445,20 @@ describe('fileOps', () => {
             expect(await ss.importCsv()).toBe(false);
             expect(notifyError).toHaveBeenCalledWith(`The file could not be imported. ${reason}`);
             expect(ss.tables.value).toHaveLength(0);
+        });
+
+        it('saves the largest import the limits let through', async () => {
+            // Every cell as long as the byte cap allows, less one byte for its separator
+            const cell = 'x'.repeat(MAX_IMPORT_BYTES / MAX_IMPORT_CELLS - 1);
+            const rows = Array.from({ length: MAX_IMPORT_CELLS / 5 }, () => Array.from({ length: 5 }, () => cell));
+            const api = stubApi({
+                importCsv: vi.fn().mockResolvedValue({ success: true, imported: { name: 'Big', rows } }),
+            });
+            expect(await ss.importCsv()).toBe(true);
+            expect(await ss.saveFile('/tmp/book.slate')).toBe(true);
+            const content = vi.mocked(api.writeFile).mock.calls[0]?.[1];
+            assert.isString(content);
+            expect(FileWriteArgsSchema.safeParse({ filePath: '/tmp/book.slate', content }).success).toBe(true);
         });
 
         it('needs the desktop app', async () => {

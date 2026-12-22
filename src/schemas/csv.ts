@@ -30,5 +30,9 @@ export const CSV_PARSE_ERRORS = ['TOO_LARGE', 'MALFORMED', 'EMPTY'] as const;
 /** Kept under the .slate write cap: 250,000 cells save to about 27 MB. */
 export const MAX_IMPORT_CELLS = 250_000;
 
-/** Checked before reading, so an enormous file is never loaded into memory. */
-export const MAX_IMPORT_BYTES = 50_000_000;
+/**
+ * Checked before reading, so an enormous file is never loaded into memory. Sized with
+ * MAX_IMPORT_CELLS so the largest plain-text import still saves: 20 MB of text in
+ * 250,000 cells writes about 47 MB of .slate, under the 50 MB write cap.
+ */
+export const MAX_IMPORT_BYTES = 20_000_000;
