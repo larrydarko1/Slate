@@ -524,4 +524,40 @@ describe('SpreadsheetTable', () => {
             expect(panel().exists()).toBe(true);
         });
     });
+
+    describe('a table of a thousand rows', () => {
+        beforeEach(() => {
+            wrapper.unmount();
+            ss = useSpreadsheet();
+            ss.addImportedTable(
+                'Big',
+                Array.from({ length: 1000 }, (_, ri) => [`r${ri}`]),
+            );
+            id = ss.tables.value[0]!.id;
+            ss.moveTable(id, 0, 0);
+            wrapper = mountTable();
+        });
+
+        it('draws only the rows on screen, and a spacer for the rest', () => {
+            expect(wrapper.findAll('.row-header')).toHaveLength(38);
+            const spacers = wrapper.findAll('.row-spacer');
+            expect(spacers).toHaveLength(1);
+            expect(spacers[0]!.attributes('style')).toContain('height: 25012px');
+        });
+
+        it('draws the rows a pan brings on screen', async () => {
+            ss.canvasOffset.value = { x: 0, y: -2600 };
+            await wrapper.vm.$nextTick();
+            expect(wrapper.findAll('.row-header')[0]!.text()).toBe('88');
+            expect(wrapper.findAll('.row-spacer')).toHaveLength(2);
+        });
+
+        it('draws the whole of a merge the window edge would cut', async () => {
+            ss.mergeCells(id, 0, 80, 0, 90);
+            ss.canvasOffset.value = { x: 0, y: -2600 };
+            await wrapper.vm.$nextTick();
+            expect(wrapper.findAll('.row-header')[0]!.text()).toBe('81');
+            expect(wrapper.find('[data-row="80"] .cell').attributes('rowspan')).toBe('11');
+        });
+    });
 });

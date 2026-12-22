@@ -8,7 +8,7 @@
 export type CanvasRect = { left: number; top: number; width: number; height: number };
 
 /** The visible area of the canvas, in screen pixels. */
-type ViewportSize = { width: number; height: number };
+export type ViewportSize = { width: number; height: number };
 
 export type CanvasView = { offset: { x: number; y: number }; zoom: number };
 

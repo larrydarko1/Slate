@@ -14,7 +14,7 @@ const CELL = 20;
  * reporting a CELL-sized rect. Without this the move handler bails on its first
  * querySelector and every drag test would pass by doing nothing.
  */
-function buildGrid(cols: number, rows: number): HTMLElement {
+function buildGrid(cols: number, rows: number, firstRow = 0): HTMLElement {
     const root = document.createElement('div');
     const wrapper = document.createElement('div');
     wrapper.className = 'table-grid-wrapper';
@@ -29,8 +29,11 @@ function buildGrid(cols: number, rows: number): HTMLElement {
     }
     thead.appendChild(headRow);
     const tbody = document.createElement('tbody');
-    for (let ri = 0; ri < rows; ri++) {
+    // A windowed table draws a spacer, not rows, above its first drawn row
+    if (firstRow > 0) tbody.appendChild(document.createElement('tr'));
+    for (let ri = firstRow; ri < firstRow + rows; ri++) {
         const tr = document.createElement('tr');
+        tr.dataset['row'] = String(ri);
         tr.getBoundingClientRect = () => rect({ top: ri * CELL, bottom: (ri + 1) * CELL });
         tbody.appendChild(tr);
     }
@@ -205,6 +208,21 @@ describe('useFillHandle', () => {
             detached.startFillDrag(0, 0, new MouseEvent('mousedown'));
             expect(() => mouse('mousemove', 100, 100)).not.toThrow();
             expect(detached.fillDragState.value?.currentRow).toBe(0);
+        });
+    });
+
+    describe('a table drawn from row 30', () => {
+        beforeEach(() => {
+            while (table.value.rows.length < 40) ss.addRow(id);
+            fill = useFillHandle(table, ss, ref(buildGrid(5, 8, 30)));
+        });
+
+        it('reads the row under the pointer from the row, not its place in the DOM', () => {
+            ss.selectCell(id, 0, 30);
+            fill.startFillDrag(0, 30, new MouseEvent('mousedown'));
+            mouse('mousemove', ...at(0, 33));
+            expect(fill.isCellInFillPreview(0, 32)).toBe(true);
+            expect(fill.isCellInFillPreview(0, 3)).toBe(false);
         });
     });
 });

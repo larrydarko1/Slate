@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Large tables stay quick. A table draws only the rows on screen, plus a few either side, so one of thousands of imported rows pans and zooms as smoothly as a small one.
+- Moving the active cell with the arrow keys, Tab or Enter past the top or bottom of the window pans the canvas to keep it in view.
 - The release schedule in the README says what happens when a quarter has nothing new: there is no release, rather than one with nothing in it.
 
 ## [2.1.0] - 2026-11-17

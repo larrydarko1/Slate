@@ -11,6 +11,7 @@ import NotePopup from '@/renderer/components/table/NotePopup.vue';
 import { useCellPointer } from '@/renderer/composables/table/useCellPointer';
 import { useFillHandle } from '@/renderer/composables/table/useFillHandle';
 import { useRowColReorder } from '@/renderer/composables/table/useRowColReorder';
+import { useRowWindow } from '@/renderer/composables/table/useRowWindow';
 import { useTableCellRendering } from '@/renderer/composables/table/useTableCellRendering';
 import { useTableContextMenus } from '@/renderer/composables/table/useTableContextMenus';
 import { useTableKeyboard } from '@/renderer/composables/table/useTableKeyboard';
@@ -90,6 +91,7 @@ const { moveState, isCellLifted, isCellInMovePreview, onCellMouseDown, onCellMou
 );
 
 const { onKeyDown, focusCellEditor } = useTableKeyboard(tableRef, ss, cellInputRef);
+const { windowRows, topSpace, bottomSpace } = useRowWindow(tableRef, ss, tableEl);
 
 const tableStyle = computed((): { left: string; top: string; zIndex: number } => ({
     left: `${props.table.x}px`,
@@ -266,8 +268,15 @@ watch(
                     </thead>
                     <tbody>
                         <tr
-                            v-for="(row, ri) in table.rows"
+                            v-if="topSpace > 0"
+                            class="row-spacer"
+                            :style="{ height: topSpace + 'px' }">
+                            <td :colspan="table.columns.length + 2"></td>
+                        </tr>
+                        <tr
+                            v-for="{ row, ri } in windowRows"
                             :key="ri"
+                            :data-row="ri"
                             :class="{
                                 'reorder-row-source':
                                     reorderRowState.active &&
@@ -367,6 +376,12 @@ watch(
                                         @dblclick.stop="fillToEnd"></div>
                                 </td>
                             </template>
+                        </tr>
+                        <tr
+                            v-if="bottomSpace > 0"
+                            class="row-spacer"
+                            :style="{ height: bottomSpace + 'px' }">
+                            <td :colspan="table.columns.length + 2"></td>
                         </tr>
                         <!-- Add row drag handle -->
                         <tr>

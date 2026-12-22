@@ -121,12 +121,10 @@ export function useFillHandle(
         const gridWrapper = tableEl.value?.querySelector('.table-grid-wrapper');
         if (gridWrapper == null) return;
 
-        // Determine target row
-        const rows = gridWrapper.querySelectorAll('tbody tr');
+        // Determine target row, among the rows drawn: the pointer can only be over one of those
         let targetRow = st.currentRow;
-        for (let ri = 0; ri < table.value.rows.length; ri++) {
-            const tr = rows[ri];
-            if (tr === undefined) continue;
+        for (const tr of gridWrapper.querySelectorAll<HTMLElement>('tbody tr[data-row]')) {
+            const ri = Number(tr.dataset['row']);
             const rect = tr.getBoundingClientRect();
             if (e.clientY >= rect.top && e.clientY < rect.bottom) {
                 targetRow = ri;

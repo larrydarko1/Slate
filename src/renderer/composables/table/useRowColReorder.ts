@@ -145,18 +145,12 @@ export function useRowColReorder(
 
         const gridWrapper = tableEl.value?.querySelector('.table-grid-wrapper');
         if (gridWrapper == null) return;
-        const rows = gridWrapper.querySelectorAll('tbody tr');
         let targetIdx = st.fromStart;
-        for (let i = 0; i < table.value.rows.length; i++) {
-            const rect = rows[i]?.getBoundingClientRect();
-            if (rect !== undefined) {
-                const midY = rect.top + rect.height / 2;
-                if (e.clientY < midY) {
-                    targetIdx = i;
-                    break;
-                }
-                targetIdx = i;
-            }
+        for (const tr of gridWrapper.querySelectorAll<HTMLElement>('tbody tr[data-row]')) {
+            const ri = Number(tr.dataset['row']);
+            const rect = tr.getBoundingClientRect();
+            targetIdx = ri;
+            if (e.clientY < rect.top + rect.height / 2) break;
         }
         if (targetIdx > st.fromStart && targetIdx < st.fromEnd) targetIdx = st.fromStart;
         st.toIdx = targetIdx;
