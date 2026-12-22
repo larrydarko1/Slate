@@ -1,7 +1,7 @@
 /**
  * createFileOps — file operations, serialization, deserialization, and migration.
- * Owns: save, saveAs, open (a .slate, or a CSV as a new document), loadFileFromPath, newFile,
- * importCsv, serialize/deserialize,
+ * Owns: save, saveAs, open (a .slate, or a CSV as a new document, asking first when
+ * changes are unsaved), loadFileFromPath, newFile, importCsv, serialize/deserialize,
  * and what the user is told when one of them fails.
  * Does NOT own: reactive state (state.ts), recalculation (formulaEngine.ts), the
  * file format and its migrations (documentSchema.ts), building the imported table (tables.ts).
@@ -162,6 +162,7 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
 
     async function loadFileFromPath(filePath: string): Promise<boolean> {
         if (window.electronAPI === undefined) return false;
+        if (!(await askToDiscardChanges(filePath))) return false;
         if (hasCsvExtension(filePath)) return openCsv(filePath);
 
         const readResult = await window.electronAPI.readFile(filePath);
@@ -232,6 +233,18 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
         state.isDirty.value = true;
         suggestedSavePath = `${filePath.slice(0, filePath.lastIndexOf('.'))}${SLATE_EXTENSION}`;
         return true;
+    }
+
+    // Opening replaces the document, so unsaved work is only thrown away on purpose
+    async function askToDiscardChanges(filePath: string): Promise<boolean> {
+        if (!state.isDirty.value) return true;
+        const name = filePath.split(/[\\/]/).pop() ?? filePath;
+        const confirmed = await window.electronAPI?.showConfirmDialog({
+            message: `Open "${name}"?`,
+            detail: 'Your unsaved changes will be lost.',
+            confirmLabel: 'Open Without Saving',
+        });
+        return confirmed === true;
     }
 
     return { saveFile, saveAsFile, openFile, loadFileFromPath, newFile, importCsv };

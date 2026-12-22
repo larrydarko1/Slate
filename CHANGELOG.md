@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Opening a file, from Open or by double-clicking it, now asks first when the current document has unsaved changes. It used to replace the document and lose them without a word.
 - A workbook too large to save now says so, and that the limit is 50 MB. It used to say Slate could only read and write .slate files.
 - Decimals follow the region the computer is set to. Where a decimal is written with a comma, as in Italy, Germany or France, typing or pasting 1,5 now gives the number 1.5 instead of text, 12,5% a percent, and decimals show and edit as 1,5. Numbers grouped in thousands, such as 1,234,567 in the US or 1.234.567 in Italy, are numbers too, and so are numbers grouped the way India writes them, such as 1,23,456. Euro and dollar amounts keep their own convention everywhere, and a saved file opens with the same values in any region.
 - Opening a cell to edit it and pressing Enter no longer changes its type. A $12.50 came back as a plain 12.5, 50% as 0.5, TRUE as 1 and 2.0 as 2.

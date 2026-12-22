@@ -189,6 +189,34 @@ describe('fileOps', () => {
             expect(api.readFile).not.toHaveBeenCalled();
         });
 
+        it('asks before throwing away unsaved changes, and keeps them when told no', async () => {
+            const api = stubApi({ showConfirmDialog: vi.fn().mockResolvedValue(false) });
+            ss.addTable();
+            expect(await ss.loadFileFromPath('/tmp/Q1 book.slate')).toBe(false);
+            expect(api.showConfirmDialog).toHaveBeenCalledWith({
+                message: 'Open "Q1 book.slate"?',
+                detail: 'Your unsaved changes will be lost.',
+                confirmLabel: 'Open Without Saving',
+            });
+            expect(api.readFile).not.toHaveBeenCalled();
+            expect(ss.tables.value).toHaveLength(1);
+            expect(ss.isDirty.value).toBe(true);
+        });
+
+        it('opens once the user agrees to lose the changes', async () => {
+            const api = stubApi({ readFile: vi.fn().mockResolvedValue({ success: true, content: JOBS_FILE }) });
+            ss.addTable();
+            expect(await ss.loadFileFromPath('C:\\Data\\book.slate')).toBe(true);
+            expect(vi.mocked(api.showConfirmDialog).mock.calls[0]![0].message).toBe('Open "book.slate"?');
+            expect(ss.tables.value.map((t) => t.name)).toEqual(['Jobs']);
+        });
+
+        it('opens without asking when nothing is unsaved', async () => {
+            const api = stubApi({ readFile: vi.fn().mockResolvedValue({ success: true, content: JOBS_FILE }) });
+            expect(await ss.loadFileFromPath('/tmp/book.slate')).toBe(true);
+            expect(api.showConfirmDialog).not.toHaveBeenCalled();
+        });
+
         it('tells the user why a read failed', async () => {
             stubApi({ readFile: vi.fn().mockResolvedValue({ success: false, error: 'NOT_FOUND' }) });
             expect(await ss.loadFileFromPath('/tmp/x.slate')).toBe(false);
@@ -345,6 +373,17 @@ describe('fileOps', () => {
             ss.newFile();
             await ss.saveFile();
             expect(api.showSaveDialog).toHaveBeenCalledWith(undefined);
+        });
+
+        it('asks before it replaces unsaved changes, like any other file', async () => {
+            const api = stubApi({
+                showOpenDialog: vi.fn().mockResolvedValue({ canceled: false, filePaths: ['/data/jobs.csv'] }),
+                showConfirmDialog: vi.fn().mockResolvedValue(false),
+            });
+            ss.addTable();
+            expect(await ss.openFile()).toBe(false);
+            expect(api.readCsv).not.toHaveBeenCalled();
+            expect(ss.tables.value).toHaveLength(1);
         });
 
         it('says why it could not be opened, and keeps the document that was open', async () => {
