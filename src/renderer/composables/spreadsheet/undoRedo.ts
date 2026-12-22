@@ -21,9 +21,14 @@ type UndoRedoDeps = {
 
 const MAX_UNDO = 100;
 
+// 256 MB at two bytes a character: a few steps of a large imported table, rather than a hundred
+const MAX_HISTORY_CHARS = 128 * 1024 * 1024;
+
 export function createUndoRedo(state: SpreadsheetCoreState, deps: UndoRedoDeps): SpreadsheetUndoRedo {
     const undoStack: string[] = [];
     const redoStack: string[] = [];
+    // Both stacks, so a redo stack built by undoing counts against the same budget
+    let historyChars = 0;
     let undoNesting = 0;
     let undoBatchActive = false;
 
@@ -45,9 +50,8 @@ export function createUndoRedo(state: SpreadsheetCoreState, deps: UndoRedoDeps):
     function pushUndo(): void {
         if (undoNesting > 0) return;
         undoNesting++;
-        undoStack.push(snapshotState());
-        if (undoStack.length > MAX_UNDO) undoStack.shift();
-        redoStack.length = 0;
+        clearRedo();
+        pushUndoSnapshot(snapshotState());
         state.canUndo.value = undoStack.length > 0;
         state.canRedo.value = false;
         state.isDirty.value = true;
@@ -70,7 +74,10 @@ export function createUndoRedo(state: SpreadsheetCoreState, deps: UndoRedoDeps):
     function undo(): void {
         const prev = undoStack.pop();
         if (prev === undefined) return;
-        redoStack.push(snapshotState());
+        historyChars -= prev.length;
+        const current = snapshotState();
+        redoStack.push(current);
+        historyChars += current.length;
         restoreState(prev);
         state.canUndo.value = undoStack.length > 0;
         state.canRedo.value = redoStack.length > 0;
@@ -79,7 +86,8 @@ export function createUndoRedo(state: SpreadsheetCoreState, deps: UndoRedoDeps):
     function redo(): void {
         const next = redoStack.pop();
         if (next === undefined) return;
-        undoStack.push(snapshotState());
+        historyChars -= next.length;
+        pushUndoSnapshot(snapshotState());
         restoreState(next);
         state.canUndo.value = undoStack.length > 0;
         state.canRedo.value = redoStack.length > 0;
@@ -90,8 +98,23 @@ export function createUndoRedo(state: SpreadsheetCoreState, deps: UndoRedoDeps):
     function clearHistory(): void {
         undoStack.length = 0;
         redoStack.length = 0;
+        historyChars = 0;
         state.canUndo.value = false;
         state.canRedo.value = false;
+    }
+
+    // The latest step stays however large it is: an edit with no undo would be worse than the memory
+    function pushUndoSnapshot(snapshot: string): void {
+        undoStack.push(snapshot);
+        historyChars += snapshot.length;
+        while (undoStack.length > 1 && (undoStack.length > MAX_UNDO || historyChars > MAX_HISTORY_CHARS)) {
+            historyChars -= undoStack.shift()?.length ?? 0;
+        }
+    }
+
+    function clearRedo(): void {
+        for (const snapshot of redoStack) historyChars -= snapshot.length;
+        redoStack.length = 0;
     }
 
     return { pushUndo, startUndoBatch, endUndoBatch, undo, redo, clearHistory };
