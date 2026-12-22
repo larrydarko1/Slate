@@ -54,13 +54,13 @@ const {
 } = useTableCellRendering(tableRef, ss, isCellInFillPreview);
 
 const {
-    reorderRowState,
-    reorderColState,
     onRowHeaderMouseDown,
     onRowHeaderMouseOver,
     onColHeaderMouseDown,
     onColHeaderMouseOver,
     resetDragFlags,
+    rowReorderClass,
+    colReorderClass,
 } = useRowColReorder(tableRef, ss, tableEl);
 
 const {
@@ -234,21 +234,7 @@ watch(
                                 :key="col.id"
                                 :style="{ width: col.width + 'px', minWidth: col.width + 'px' }"
                                 class="col-header"
-                                :class="{
-                                    'col-selected': ss.isColInSelection(table.id, ci),
-                                    'reorder-source':
-                                        reorderColState.active &&
-                                        ci >= reorderColState.fromStart &&
-                                        ci <= reorderColState.fromEnd,
-                                    'reorder-drop-before':
-                                        reorderColState.active &&
-                                        reorderColState.toIdx === ci &&
-                                        reorderColState.toIdx < reorderColState.fromStart,
-                                    'reorder-drop-after':
-                                        reorderColState.active &&
-                                        reorderColState.toIdx === ci &&
-                                        reorderColState.toIdx > reorderColState.fromEnd,
-                                }"
+                                :class="[{ 'col-selected': ss.isColInSelection(table.id, ci) }, colReorderClass(ci)]"
                                 @mousedown.stop="onColHeaderMouseDown(ci, $event)"
                                 @mouseover="onColHeaderMouseOver(ci)"
                                 @contextmenu.prevent="onColumnContextMenu(ci, $event)">
@@ -277,38 +263,11 @@ watch(
                             v-for="{ row, ri } in windowRows"
                             :key="ri"
                             :data-row="ri"
-                            :class="{
-                                'reorder-row-source':
-                                    reorderRowState.active &&
-                                    ri >= reorderRowState.fromStart &&
-                                    ri <= reorderRowState.fromEnd,
-                                'reorder-row-drop-before':
-                                    reorderRowState.active &&
-                                    reorderRowState.toIdx === ri &&
-                                    reorderRowState.toIdx < reorderRowState.fromStart,
-                                'reorder-row-drop-after':
-                                    reorderRowState.active &&
-                                    reorderRowState.toIdx === ri &&
-                                    reorderRowState.toIdx > reorderRowState.fromEnd,
-                            }">
+                            :class="rowReorderClass(ri)">
                             <!-- eslint-disable-next-line a11y/mouse-events-have-key-events -->
                             <td
                                 class="row-header"
-                                :class="{
-                                    'row-selected': ss.isRowInSelection(table.id, ri),
-                                    'reorder-source':
-                                        reorderRowState.active &&
-                                        ri >= reorderRowState.fromStart &&
-                                        ri <= reorderRowState.fromEnd,
-                                    'reorder-drop-before':
-                                        reorderRowState.active &&
-                                        reorderRowState.toIdx === ri &&
-                                        reorderRowState.toIdx < reorderRowState.fromStart,
-                                    'reorder-drop-after':
-                                        reorderRowState.active &&
-                                        reorderRowState.toIdx === ri &&
-                                        reorderRowState.toIdx > reorderRowState.fromEnd,
-                                }"
+                                :class="{ 'row-selected': ss.isRowInSelection(table.id, ri) }"
                                 @mousedown.stop="onRowHeaderMouseDown(ri, $event)"
                                 @mouseover="onRowHeaderMouseOver(ri)"
                                 @contextmenu.prevent="onRowContextMenu(ri, $event)">
@@ -755,14 +714,6 @@ tr.reorder-row-drop-before > td {
 }
 
 tr.reorder-row-drop-after > td {
-    box-shadow: inset 0 (-$size-1) 0 0 $color-accent;
-}
-
-.row-header.reorder-drop-before {
-    box-shadow: inset 0 $size-1 0 0 $color-accent;
-}
-
-.row-header.reorder-drop-after {
     box-shadow: inset 0 (-$size-1) 0 0 $color-accent;
 }
 

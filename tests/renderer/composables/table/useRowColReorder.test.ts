@@ -131,6 +131,29 @@ describe('useRowColReorder', () => {
             reorder.onRowHeaderMouseDown(0, down());
             expect(reorder.reorderRowState.value).toMatchObject({ fromStart: 0, fromEnd: 1 });
         });
+
+        it('marks the dragged row and the row it drops after', () => {
+            reorder.onRowHeaderMouseDown(0, down());
+            mouse('mousemove', 0, CELL * 2 + 1);
+            expect(reorder.rowReorderClass(0)).toEqual({
+                'reorder-row-source': true,
+                'reorder-row-drop-before': false,
+                'reorder-row-drop-after': false,
+            });
+            expect(reorder.rowReorderClass(2)).toMatchObject({ 'reorder-row-drop-after': true });
+            mouse('mouseup', 0, 0);
+        });
+
+        it('marks the row a dragged row drops before', () => {
+            reorder.onRowHeaderMouseDown(3, down({ clientY: CELL * 3 }));
+            mouse('mousemove', 0, CELL + 1);
+            expect(reorder.rowReorderClass(1)).toMatchObject({ 'reorder-row-drop-before': true });
+            mouse('mouseup', 0, 0);
+        });
+
+        it('marks no row while no drag is armed', () => {
+            expect(Object.values(reorder.rowReorderClass(0))).toEqual([false, false, false]);
+        });
     });
 
     describe('column headers', () => {
@@ -168,6 +191,21 @@ describe('useRowColReorder', () => {
             reorder.onColHeaderMouseOver(3);
             reorder.onColHeaderMouseDown(2, down({ button: 2 }));
             expect(ss.selectionRange.value).toMatchObject({ startCol: 1, endCol: 3 });
+        });
+
+        it('marks the dragged column and the columns it drops beside', () => {
+            reorder.onColHeaderMouseDown(0, down());
+            mouse('mousemove', CELL * 2 + 1, 0);
+            expect(reorder.colReorderClass(0)).toMatchObject({ 'reorder-source': true });
+            expect(reorder.colReorderClass(2)).toMatchObject({
+                'reorder-drop-after': true,
+                'reorder-drop-before': false,
+            });
+            mouse('mouseup', 0, 0);
+            reorder.onColHeaderMouseDown(3, down({ clientX: CELL * 3 }));
+            mouse('mousemove', CELL + 1, 0);
+            expect(reorder.colReorderClass(1)).toMatchObject({ 'reorder-drop-before': true });
+            mouse('mouseup', 0, 0);
         });
     });
 

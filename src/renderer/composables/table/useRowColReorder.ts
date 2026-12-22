@@ -55,7 +55,11 @@ type RowColReorder = {
     onColHeaderMouseDown: (ci: number, e: MouseEvent) => void;
     onColHeaderMouseOver: (ci: number) => void;
     resetDragFlags: () => void;
+    rowReorderClass: (ri: number) => Record<string, boolean>;
+    colReorderClass: (ci: number) => Record<string, boolean>;
 };
+
+type ReorderMarks = { source: boolean; dropBefore: boolean; dropAfter: boolean };
 
 const REORDER_DRAG_THRESHOLD = 5;
 
@@ -283,6 +287,25 @@ export function useRowColReorder(
         isDraggingCols = false;
     }
 
+    // The row's classes reach its header cell too, so the header needs none of its own
+    function rowReorderClass(ri: number): Record<string, boolean> {
+        const marks = buildReorderMarks(reorderRowState.value, ri);
+        return {
+            'reorder-row-source': marks.source,
+            'reorder-row-drop-before': marks.dropBefore,
+            'reorder-row-drop-after': marks.dropAfter,
+        };
+    }
+
+    function colReorderClass(ci: number): Record<string, boolean> {
+        const marks = buildReorderMarks(reorderColState.value, ci);
+        return {
+            'reorder-source': marks.source,
+            'reorder-drop-before': marks.dropBefore,
+            'reorder-drop-after': marks.dropAfter,
+        };
+    }
+
     return {
         reorderRowState,
         reorderColState,
@@ -291,5 +314,19 @@ export function useRowColReorder(
         onColHeaderMouseDown,
         onColHeaderMouseOver,
         resetDragFlags,
+        rowReorderClass,
+        colReorderClass,
+    };
+}
+
+function buildReorderMarks(
+    state: { active: boolean; fromStart: number; fromEnd: number; toIdx: number },
+    index: number,
+): ReorderMarks {
+    const isTarget = state.active && state.toIdx === index;
+    return {
+        source: state.active && index >= state.fromStart && index <= state.fromEnd,
+        dropBefore: isTarget && state.toIdx < state.fromStart,
+        dropAfter: isTarget && state.toIdx > state.fromEnd,
     };
 }
