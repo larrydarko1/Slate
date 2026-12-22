@@ -76,6 +76,17 @@ describe('App', () => {
             expect(wrapper.find('.canvas-chart').exists()).toBe(true);
         });
 
+        it('imports a CSV as a new table', async () => {
+            vi.mocked(api.importCsv).mockResolvedValue({
+                success: true,
+                imported: { name: 'Jobs', rows: [['Company'], ['Klarna']] },
+            });
+            await byTitle('Import CSV').trigger('click');
+            await flushPromises();
+            expect(wrapper.findAll('.spreadsheet-table')).toHaveLength(2);
+            expect(wrapper.text()).toContain('Klarna');
+        });
+
         it('clears the canvas on new file', async () => {
             await byTitle('Add table').trigger('click');
             await byTitle('New (⌘N)').trigger('click');

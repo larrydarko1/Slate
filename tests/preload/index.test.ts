@@ -48,6 +48,7 @@ describe('preload bridge', () => {
         expect(Object.keys(api).sort()).toEqual(
             [
                 'dateLocale',
+                'importCsv',
                 'log',
                 'onOpenFile',
                 'openExternal',
@@ -87,6 +88,7 @@ describe('preload bridge', () => {
             ['showConfirmDialog', 'dialog:confirm', [confirm], (bridge) => bridge.showConfirmDialog(confirm)],
             ['writeFile', 'file:write', ['/tmp/a.slate', '{}'], (bridge) => bridge.writeFile('/tmp/a.slate', '{}')],
             ['readFile', 'file:read', ['/tmp/a.slate'], (bridge) => bridge.readFile('/tmp/a.slate')],
+            ['importCsv', 'file:importCsv', [], (bridge) => bridge.importCsv()],
             [
                 'openExternal',
                 'shell:openExternal',

@@ -20,6 +20,7 @@ function setupState() {
         recalculateMaxZ: () => {},
         revealHiddenContent: () => {},
         clearUndoHistory: undoRedo.clearHistory,
+        addImportedTable: () => {},
     });
 
     return { state, undoRedo, fileOps };

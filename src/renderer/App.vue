@@ -108,7 +108,8 @@ onBeforeUnmount((): void => {
             @add-chart="ss.addChart()"
             @new-file="handleNewFile"
             @open-file="ss.openFile"
-            @save-file="ss.saveFile" />
+            @save-file="ss.saveFile"
+            @import-csv="ss.importCsv" />
         <FormatBar
             @merge-cells="ss.mergeSelection"
             @unmerge-cells="ss.unmergeSelection" />

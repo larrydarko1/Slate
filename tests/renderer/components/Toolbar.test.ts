@@ -42,6 +42,7 @@ describe('Toolbar', () => {
             ['New (⌘N)', 'newFile'],
             ['Open (⌘O)', 'openFile'],
             ['Save (⌘S)', 'saveFile'],
+            ['Import CSV', 'importCsv'],
             ['Add table', 'addTable'],
             ['Add text box', 'addTextBox'],
             ['Add chart', 'addChart'],

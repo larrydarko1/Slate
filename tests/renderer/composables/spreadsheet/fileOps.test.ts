@@ -414,6 +414,43 @@ describe('fileOps', () => {
         });
     });
 
+    describe('importing a CSV', () => {
+        it('adds the picked file as a table', async () => {
+            stubApi({
+                importCsv: vi
+                    .fn()
+                    .mockResolvedValue({ success: true, imported: { name: 'Jobs', rows: [['Company'], ['Klarna']] } }),
+            });
+            expect(await ss.importCsv()).toBe(true);
+            expect(ss.tables.value.map((t) => t.name)).toEqual(['Jobs']);
+            expect(notifyError).not.toHaveBeenCalled();
+        });
+
+        it('does nothing when the dialog is dismissed', async () => {
+            stubApi();
+            expect(await ss.importCsv()).toBe(false);
+            expect(ss.tables.value).toHaveLength(0);
+            expect(notifyError).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['TOO_LARGE', 'Slate imports CSV files of up to 250,000 cells and 50 MB.'],
+            ['MALFORMED', 'It has a quoted field that is never closed.'],
+            ['EMPTY', 'The file is empty.'],
+            ['ACCESS_DENIED', 'Slate does not have permission to use that file.'],
+        ] as const)('says why a %s file was not imported', async (error, reason) => {
+            stubApi({ importCsv: vi.fn().mockResolvedValue({ success: false, error }) });
+            expect(await ss.importCsv()).toBe(false);
+            expect(notifyError).toHaveBeenCalledWith(`The file could not be imported. ${reason}`);
+            expect(ss.tables.value).toHaveLength(0);
+        });
+
+        it('needs the desktop app', async () => {
+            expect(await ss.importCsv()).toBe(false);
+            expect(notifyError).toHaveBeenCalledWith('Opening and saving files needs the desktop app.');
+        });
+    });
+
     describe('newFile', () => {
         it('starts over', () => {
             ss.addTable();

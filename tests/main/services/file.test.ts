@@ -2,6 +2,7 @@ import type { BrowserWindow } from 'electron';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import type { IpcMain } from '@/main/lib/ipc';
+import { MAX_IMPORT_BYTES } from '@/schemas/csv';
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown;
 
@@ -21,8 +22,14 @@ vi.mock('electron', () => ({
 }));
 
 const readFile = vi.fn();
+const stat = vi.fn();
 
-vi.mock('fs/promises', () => ({ default: { readFile: (...a: unknown[]): unknown => readFile(...a) } }));
+vi.mock('fs/promises', () => ({
+    default: {
+        readFile: (...a: unknown[]): unknown => readFile(...a),
+        stat: (...a: unknown[]): unknown => stat(...a),
+    },
+}));
 
 const writeFileSync = vi.fn();
 const renameSync = vi.fn();
@@ -60,6 +67,7 @@ describe('file service', () => {
             opendirSync,
             closeSync,
             readFile,
+            stat,
             warn,
         ];
         for (const fn of mocks) fn.mockReset();
@@ -82,6 +90,7 @@ describe('file service', () => {
             'dialog:confirm',
             'file:write',
             'file:read',
+            'file:importCsv',
         ]);
     });
 
@@ -336,6 +345,58 @@ describe('file service', () => {
         it('rejects a path of the wrong shape', async () => {
             await expect(call('file:read', null)).resolves.toEqual({ success: false, error: 'INVALID_ARGUMENTS' });
             expect(readFile).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('file:importCsv', () => {
+        beforeEach(() => {
+            showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/tmp/Sales Q1.csv'] });
+            stat.mockResolvedValue({ size: 100 });
+        });
+
+        it('answers with the rows, named after the file without its extension', async () => {
+            readFile.mockResolvedValue('Region,Total\nNorth,10\n');
+            await expect(call('file:importCsv')).resolves.toEqual({
+                success: true,
+                imported: {
+                    name: 'Sales Q1',
+                    rows: [
+                        ['Region', 'Total'],
+                        ['North', '10'],
+                    ],
+                },
+            });
+            expect(readFile).toHaveBeenCalledWith('/tmp/Sales Q1.csv', 'utf8');
+        });
+
+        it('answers with nothing when the dialog is dismissed', async () => {
+            showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
+            await expect(call('file:importCsv')).resolves.toEqual({ success: true, imported: null });
+            expect(readFile).not.toHaveBeenCalled();
+        });
+
+        it('answers with nothing when there is no window to attach the dialog to', async () => {
+            windows = [];
+            await expect(call('file:importCsv')).resolves.toEqual({ success: true, imported: null });
+            expect(showOpenDialog).not.toHaveBeenCalled();
+        });
+
+        it('refuses a file over the size limit without reading it', async () => {
+            stat.mockResolvedValue({ size: MAX_IMPORT_BYTES + 1 });
+            await expect(call('file:importCsv')).resolves.toEqual({ success: false, error: 'TOO_LARGE' });
+            expect(readFile).not.toHaveBeenCalled();
+        });
+
+        it('passes on what the parser refused', async () => {
+            readFile.mockResolvedValue('"never closed\n');
+            await expect(call('file:importCsv')).resolves.toEqual({ success: false, error: 'MALFORMED' });
+        });
+
+        it('reports a read failure as a code, keeping the path out of the reply', async () => {
+            readFile.mockRejectedValue(
+                Object.assign(new Error("EACCES: permission denied, open '/tmp/Sales Q1.csv'"), { code: 'EACCES' }),
+            );
+            await expect(call('file:importCsv')).resolves.toEqual({ success: false, error: 'ACCESS_DENIED' });
         });
     });
 });

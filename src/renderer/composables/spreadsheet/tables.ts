@@ -1,8 +1,9 @@
 /**
  * createTables — table CRUD, row/column operations, and bulk selection operations.
- * Owns: addTable, removeTable, renameTable, moveTable, row/col add/delete/insert, bulk delete.
+ * Owns: addTable, addImportedTable, removeTable, renameTable, moveTable, row/col add/delete/insert, bulk delete.
  * Does NOT own: reordering (tableReorder.ts), sorting (tableSort.ts), cell access (cells.ts).
  */
+import { toTypedValue } from '@/renderer/composables/spreadsheet/cells';
 import type { SpreadsheetFormulaEngine } from '@/renderer/composables/spreadsheet/formulaEngine';
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
@@ -13,6 +14,7 @@ import { generateId, createEmptyCell, createDefaultTable } from '@/renderer/type
 
 export type SpreadsheetTables = {
     addTable: () => void;
+    addImportedTable: (name: string, rows: string[][]) => void;
     removeTable: (tableId: string) => void;
     renameTable: (tableId: string, name: string) => void;
     moveTable: (tableId: string, x: number, y: number) => void;
@@ -59,13 +61,54 @@ export function createTables(state: SpreadsheetCoreState, deps: TablesDeps): Spr
     function addTable(): void {
         deps.pushUndo();
         state.counters.tableCount++;
+        placeTable(createDefaultTable(0, 0, `Table ${state.counters.tableCount}`));
+    }
+
+    /** A table of `rows` read as if typed, short rows padded with empty cells, the first row its header. */
+    function addImportedTable(name: string, rows: string[][]): void {
+        deps.pushUndo();
+        state.counters.tableCount++;
+        let columnCount = 0;
+        for (const row of rows) columnCount = Math.max(columnCount, row.length);
+        placeTable({
+            id: generateId('tbl'),
+            name: buildFreeTableName(name.trim() === '' ? 'Imported' : name.trim()),
+            x: 0,
+            y: 0,
+            zIndex: 0,
+            columns: Array.from({ length: columnCount }, () => ({ id: generateId('col'), width: 120 })),
+            rows: rows.map((row): Cell[] =>
+                Array.from({ length: columnCount }, (_, col): Cell => toTypedValue(row[col] ?? '')),
+            ),
+            headerRows: 1,
+            mergedRegions: [],
+        });
+        // A formula naming this table before it existed resolves now
+        deps.recalculate();
+    }
+
+    // Each new table steps down and right of the last, so a second one never hides the first
+    function placeTable(table: SpreadsheetTable): void {
         const offsetIdx = state.activeCanvas.value.tables.length;
         const zoom = state.canvasZoom.value;
-        const posX = (-state.canvasOffset.value.x + 80 + offsetIdx * 40) / zoom;
-        const posY = (-state.canvasOffset.value.y + 60 + offsetIdx * 40) / zoom;
-        const table = createDefaultTable(posX, posY, `Table ${state.counters.tableCount}`);
+        table.x = (-state.canvasOffset.value.x + 80 + offsetIdx * 40) / zoom;
+        table.y = (-state.canvasOffset.value.y + 60 + offsetIdx * 40) / zoom;
         table.zIndex = ++state.counters.maxZ;
         state.activeCanvas.value.tables.push(table);
+    }
+
+    // Formulas find a table by name, ignoring case, so two tables differing only in case would shadow each other
+    function buildFreeTableName(wanted: string): string {
+        const taken = state.canvases.value.flatMap((canvas): string[] =>
+            canvas.tables.map((table): string => table.name),
+        );
+        const isTaken = (name: string): boolean =>
+            taken.some(
+                (takenName): boolean => takenName.localeCompare(name, undefined, { sensitivity: 'accent' }) === 0,
+            );
+        let candidate = wanted;
+        for (let suffix = 2; isTaken(candidate); suffix++) candidate = `${wanted} ${String(suffix)}`;
+        return candidate;
     }
 
     function removeTable(tableId: string): void {
@@ -332,6 +375,7 @@ export function createTables(state: SpreadsheetCoreState, deps: TablesDeps): Spr
 
     return {
         addTable,
+        addImportedTable,
         removeTable,
         renameTable,
         moveTable,

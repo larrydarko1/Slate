@@ -1,9 +1,9 @@
 /**
  * createFileOps — file operations, serialization, deserialization, and migration.
- * Owns: save, saveAs, open, loadFileFromPath, newFile, serialize/deserialize, and
- * what the user is told when one of them fails.
+ * Owns: save, saveAs, open, loadFileFromPath, newFile, importCsv, serialize/deserialize,
+ * and what the user is told when one of them fails.
  * Does NOT own: reactive state (state.ts), recalculation (formulaEngine.ts), the
- * file format and its migrations (documentSchema.ts).
+ * file format and its migrations (documentSchema.ts), building the imported table (tables.ts).
  */
 import { nextTick } from 'vue';
 
@@ -12,6 +12,7 @@ import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/help
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
 import { notify } from '@/renderer/composables/ui/useNotifications';
 import { createDefaultCanvas } from '@/renderer/types/spreadsheet';
+import { type CsvImportErrorCode, MAX_IMPORT_BYTES, MAX_IMPORT_CELLS } from '@/schemas/csv';
 import type { IpcErrorCode } from '@/schemas/errors';
 
 export type SpreadsheetFileOps = {
@@ -20,6 +21,7 @@ export type SpreadsheetFileOps = {
     openFile: () => Promise<boolean>;
     loadFileFromPath: (filePath: string) => Promise<boolean>;
     newFile: () => void;
+    importCsv: () => Promise<boolean>;
 };
 
 type FileOpsDeps = {
@@ -27,6 +29,7 @@ type FileOpsDeps = {
     recalculateMaxZ: SpreadsheetHelpers['recalculateMaxZ'];
     revealHiddenContent: () => void;
     clearUndoHistory: () => void;
+    addImportedTable: (name: string, rows: string[][]) => void;
 };
 
 /** What the user is told for each code the file handlers answer with. */
@@ -36,6 +39,13 @@ const FILE_ERROR_REASONS: Record<IpcErrorCode, string> = {
     NOT_FOUND: 'The file could not be found.',
     DISK_FULL: 'There is not enough disk space.',
     UNKNOWN: 'Something went wrong. The log has the details.',
+};
+
+const IMPORT_ERROR_REASONS: Record<CsvImportErrorCode, string> = {
+    ...FILE_ERROR_REASONS,
+    TOO_LARGE: `Slate imports CSV files of up to ${MAX_IMPORT_CELLS.toLocaleString('en-US')} cells and ${String(MAX_IMPORT_BYTES / 1_000_000)} MB.`,
+    MALFORMED: 'It has a quoted field that is never closed.',
+    EMPTY: 'The file is empty.',
 };
 
 const ELECTRON_ONLY = 'Opening and saving files needs the desktop app.';
@@ -168,7 +178,24 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
         state.counters.canvasCount = 1;
     }
 
-    return { saveFile, saveAsFile, openFile, loadFileFromPath, newFile };
+    async function importCsv(): Promise<boolean> {
+        if (window.electronAPI === undefined) {
+            notify.error(ELECTRON_ONLY);
+            return false;
+        }
+
+        const result = await window.electronAPI.importCsv();
+        if (!result.success) {
+            notify.error(importFailureMessage(result.error));
+            return false;
+        }
+        if (result.imported === null) return false;
+
+        deps.addImportedTable(result.imported.name, result.imported.rows);
+        return true;
+    }
+
+    return { saveFile, saveAsFile, openFile, loadFileFromPath, newFile, importCsv };
 }
 
 /** The path the user picked in the save dialog, or null when they cancelled it. */
@@ -180,4 +207,8 @@ async function findSavePath(defaultPath: string | undefined): Promise<string | n
 
 function fileFailureMessage(action: 'saved' | 'opened', code: IpcErrorCode | undefined): string {
     return `The file could not be ${action}. ${FILE_ERROR_REASONS[code ?? 'UNKNOWN']}`;
+}
+
+function importFailureMessage(code: CsvImportErrorCode): string {
+    return `The file could not be imported. ${IMPORT_ERROR_REASONS[code]}`;
 }

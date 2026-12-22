@@ -1,8 +1,9 @@
 /**
  * file — IPC handlers for the save/open dialogs and spreadsheet file I/O.
- * Owns: dialog presentation (save, open, confirm), atomic writes, and reads of .slate documents.
- * Does NOT own: the wire vocabulary (@/schemas/file), window lifecycle
- * (main/index.ts), spreadsheet serialization (renderer).
+ * Owns: dialog presentation (save, open, confirm), atomic writes, reads of .slate documents,
+ * and reading a CSV file the user picks for import.
+ * Does NOT own: the wire vocabulary (@/schemas/file, @/schemas/csv), parsing CSV
+ * (main/lib/csv.ts), window lifecycle (main/index.ts), spreadsheet serialization (renderer).
  */
 import { opendirSync, renameSync, unlinkSync, writeFileSync } from 'fs';
 import fs from 'fs/promises';
@@ -10,9 +11,11 @@ import path from 'path';
 
 import { type BrowserWindow, dialog } from 'electron';
 
+import { parseCsv } from '@/main/lib/csv';
 import { ipcFailure } from '@/main/lib/errors';
 import type { IpcMain } from '@/main/lib/ipc';
 import { log } from '@/main/lib/logger';
+import { type CsvImportResult, MAX_IMPORT_BYTES } from '@/schemas/csv';
 import {
     type FileReadResult,
     type FileWriteResult,
@@ -24,6 +27,11 @@ import {
     SaveDialogDefaultPathSchema,
     SLATE_EXTENSION,
 } from '@/schemas/file';
+
+const CSV_FILTERS = [
+    { name: 'CSV', extensions: ['csv', 'tsv', 'txt'] },
+    { name: 'All Files', extensions: ['*'] },
+];
 
 const FILTERS = [
     { name: 'Slate Spreadsheet', extensions: ['slate'] },
@@ -127,6 +135,31 @@ export function register(ipc: IpcMain, getWindows: () => BrowserWindow[]): void 
             return { success: true, content: await fs.readFile(parsed.data, 'utf8') };
         } catch (err) {
             return ipcFailure('file file:read', err);
+        }
+    });
+
+    // No arguments: main picks, reads and parses the file, so the renderer never names a path.
+    ipc.handle('file:importCsv', async (): Promise<CsvImportResult> => {
+        const win = findMainWindow(getWindows());
+        if (win === null) return { success: true, imported: null };
+
+        try {
+            const picked = await dialog.showOpenDialog(win, {
+                title: 'Import CSV',
+                filters: CSV_FILTERS,
+                properties: ['openFile'],
+            });
+            const filePath = picked.filePaths[0];
+            if (picked.canceled || filePath === undefined) return { success: true, imported: null };
+
+            if ((await fs.stat(filePath)).size > MAX_IMPORT_BYTES) return { success: false, error: 'TOO_LARGE' };
+            const parsed = parseCsv(await fs.readFile(filePath, 'utf8'));
+            if (!parsed.success) return parsed;
+
+            const name = path.basename(filePath, path.extname(filePath));
+            return { success: true, imported: { name, rows: parsed.rows } };
+        } catch (err) {
+            return ipcFailure('file file:importCsv', err);
         }
     });
 }

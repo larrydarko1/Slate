@@ -28,6 +28,7 @@ const api: ElectronAPI = {
     showConfirmDialog: (options: ConfirmDialogOptions) => ipcRenderer.invoke('dialog:confirm', options),
     writeFile: (filePath: string, content: string) => ipcRenderer.invoke('file:write', filePath, content),
     readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
+    importCsv: () => ipcRenderer.invoke('file:importCsv'),
 
     // ── Files opened via OS file association ─────────────────────────────────
     onOpenFile: (callback: (filePath: string) => void) => {

@@ -88,17 +88,8 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
             if (control !== null && kept !== null) {
                 cell.value = kept.value;
                 cell.cellType = control;
-            } else if (raw === '') {
-                cell.value = null;
-                cell.cellType = 'empty';
             } else {
-                const detected = detectType(raw);
-                cell.cellType = detected.type;
-
-                if (detected.numericValue !== null && detected.type !== 'text') cell.value = detected.numericValue;
-                else if (detected.type === 'boolean') cell.value = detected.rawInput.toLowerCase() === 'true';
-                else if (detected.type === 'text') cell.value = detected.rawInput;
-                else cell.value = raw;
+                Object.assign(cell, toTypedValue(raw));
             }
         }
 
@@ -239,6 +230,17 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
         removeCellNote,
         cellHasNote,
     };
+}
+
+/** What a cell holds for text typed into it, its type detected. Text starting with `=` is not read as a formula here. */
+export function toTypedValue(raw: string): Pick<Cell, 'value' | 'cellType'> {
+    if (raw === '') return { value: null, cellType: 'empty' };
+    const detected = detectType(raw);
+    if (detected.numericValue !== null && detected.type !== 'text') {
+        return { value: detected.numericValue, cellType: detected.type };
+    }
+    if (detected.type === 'text') return { value: detected.rawInput, cellType: 'text' };
+    return { value: raw, cellType: detected.type };
 }
 
 /**

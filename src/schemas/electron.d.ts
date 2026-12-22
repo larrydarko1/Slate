@@ -1,12 +1,13 @@
 /**
  * electron — the contextBridge contract.
  * Owns: the shape of `window.electronAPI`, as one declaration.
- * Does NOT own: the wire types it is built from (@/schemas/file, @/schemas/shell),
+ * Does NOT own: the wire types it is built from (@/schemas/file, @/schemas/csv, @/schemas/shell),
  * the handlers behind it (main/services/), the bridge itself (preload/index.ts).
  * Both ends annotate against this: the preload's exposed object and the
  * renderer's `window.electronAPI`. That is what stops the two from drifting —
  * a renamed method fails the type check instead of at the first click.
  */
+import type { CsvImportResult } from '@/schemas/csv';
 import type {
     ConfirmDialogOptions,
     FileReadResult,
@@ -27,6 +28,8 @@ export type ElectronAPI = {
     showConfirmDialog: (options: ConfirmDialogOptions) => Promise<boolean>;
     writeFile: (filePath: string, content: string) => Promise<FileWriteResult>;
     readFile: (filePath: string) => Promise<FileReadResult>;
+    /** Opens a file dialog in main and answers with the picked CSV's rows. */
+    importCsv: () => Promise<CsvImportResult>;
 
     /** Subscribes to files the OS opened with Slate. Returns its own unsubscribe. */
     onOpenFile: (callback: (filePath: string) => void) => () => void;

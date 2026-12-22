@@ -99,6 +99,72 @@ describe('tables', () => {
         });
     });
 
+    describe('importing rows', () => {
+        function imported(ss: SpreadsheetState) {
+            return ss.tables.value[ss.tables.value.length - 1]!;
+        }
+
+        it('builds a table from the rows, its first row the header', () => {
+            ss.addImportedTable('Sales', [
+                ['Region', 'Total'],
+                ['North', '10'],
+            ]);
+            const table = imported(ss);
+            expect(table.name).toBe('Sales');
+            expect(table.headerRows).toBe(1);
+            expect(table.columns).toHaveLength(2);
+            expect(table.rows.map((row) => row.map((cell) => cell.value))).toEqual([
+                ['Region', 'Total'],
+                ['North', 10],
+            ]);
+        });
+
+        it('reads each field as if typed, and keeps a formula as text', () => {
+            ss.addImportedTable('Mixed', [['12.5', 'TRUE', '', '=SUM(A1:A2)']]);
+            expect(imported(ss).rows[0]!.map((cell) => [cell.cellType, cell.value, cell.formula])).toEqual([
+                ['float', 12.5, undefined],
+                ['boolean', 1, undefined],
+                ['empty', null, undefined],
+                ['text', '=SUM(A1:A2)', undefined],
+            ]);
+        });
+
+        it('pads short rows with empty cells to the widest row', () => {
+            ss.addImportedTable('Ragged', [['a', 'b', 'c'], ['1']]);
+            expect(imported(ss).rows[1]!.map((cell) => cell.cellType)).toEqual(['integer', 'empty', 'empty']);
+        });
+
+        it('stacks the table above the others', () => {
+            ss.addImportedTable('Sales', [['a']]);
+            expect(imported(ss).zIndex).toBeGreaterThan(firstTable(ss)!.zIndex);
+        });
+
+        it('gives a name already taken, in any case, the next free number', () => {
+            ss.renameTable(id, 'sales');
+            ss.addImportedTable('Sales', [['a']]);
+            ss.addImportedTable('Sales', [['a']]);
+            expect(ss.tables.value.map((t) => t.name)).toEqual(['sales', 'Sales 2', 'Sales 3']);
+        });
+
+        it('names a table whose file had no name', () => {
+            ss.addImportedTable('  ', [['a']]);
+            expect(imported(ss).name).toBe('Imported');
+        });
+
+        it('resolves a formula that named the table before it existed', () => {
+            ss.setCellValue(id, 0, 0, '=Sales::A1');
+            ss.addImportedTable('Sales', [['42']]);
+            expect(ss.getDisplayValue(id, 0, 0)).toBe('42');
+        });
+
+        it('is undone in one step', async () => {
+            ss.addImportedTable('Sales', [['a'], ['b']]);
+            await Promise.resolve();
+            ss.undo();
+            expect(ss.tables.value.map((t) => t.name)).toEqual(['Table 1']);
+        });
+    });
+
     describe('rows and columns', () => {
         it('appends a row the width of the table', () => {
             ss.addRow(id);

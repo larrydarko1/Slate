@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 
 import IconChart from '@/renderer/components/icons/IconChart.vue';
+import IconFileImport from '@/renderer/components/icons/IconFileImport.vue';
 import IconFileNew from '@/renderer/components/icons/IconFileNew.vue';
 import IconFolderOpen from '@/renderer/components/icons/IconFolderOpen.vue';
 import IconMoon from '@/renderer/components/icons/IconMoon.vue';
@@ -18,6 +19,7 @@ defineEmits<{
     newFile: [];
     openFile: [];
     saveFile: [];
+    importCsv: [];
 }>();
 
 const isDark = ref(false);
@@ -73,6 +75,15 @@ onMounted((): void => {
                 aria-label="Save"
                 @click="$emit('saveFile')">
                 <IconSave
+                    width="16"
+                    height="16" />
+            </button>
+            <button
+                class="tb"
+                title="Import CSV"
+                aria-label="Import CSV"
+                @click="$emit('importCsv')">
+                <IconFileImport
                     width="16"
                     height="16" />
             </button>
