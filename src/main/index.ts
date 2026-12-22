@@ -9,7 +9,6 @@
  *   log-service → log:error
  */
 
-import { existsSync } from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 
@@ -18,11 +17,10 @@ import { app, BrowserWindow, ipcMain, Menu, screen } from 'electron';
 import { config } from '@/main/lib/config';
 import { regionalLocale } from '@/main/lib/locale';
 import { log } from '@/main/lib/logger';
+import { findOpenableFile } from '@/main/lib/openableFile';
 import * as fileService from '@/main/services/file';
 import * as logService from '@/main/services/log';
 import * as shellService from '@/main/services/shell';
-import { hasCsvExtension } from '@/schemas/csv';
-import { SLATE_EXTENSION } from '@/schemas/file';
 
 let mainWindow: BrowserWindow | null = null;
 // False between creating a window and its first paint: a file sent then would
@@ -178,11 +176,6 @@ function openFile(filePath: string): void {
     mainWindow.webContents.send('file:opened', filePath);
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
-}
-
-/** The first argument naming a file Slate opens that exists, or null when none does. */
-function findOpenableFile(argv: readonly string[]): string | null {
-    return argv.find((arg) => (arg.endsWith(SLATE_EXTENSION) || hasCsvExtension(arg)) && existsSync(arg)) ?? null;
 }
 
 // ─── macOS: Handle open-file event ───────────────────────────────────────────
