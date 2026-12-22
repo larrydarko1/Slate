@@ -8,7 +8,7 @@
  * which is the boundary contextIsolation exists to create.
  */
 
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 import type { ElectronAPI } from '@/schemas/electron';
 import type { ConfirmDialogOptions } from '@/schemas/file';
@@ -30,6 +30,8 @@ const api: ElectronAPI = {
     readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
     importCsv: () => ipcRenderer.invoke('file:importCsv'),
     readCsv: (filePath: string) => ipcRenderer.invoke('file:readCsv', filePath),
+    // Electron 32 removed File.path; this is its replacement, and only the preload can call it
+    pathForFile: (file: File) => webUtils.getPathForFile(file),
 
     // ── Files opened via OS file association ─────────────────────────────────
     onOpenFile: (callback: (filePath: string) => void) => {

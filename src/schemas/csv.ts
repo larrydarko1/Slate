@@ -8,7 +8,7 @@
  *
  * `file:importCsv` takes no arguments: main opens the dialog and reads the file the
  * user picked. `file:readCsv` takes a path for a file that reached the renderer some
- * other way, from the Open dialog or the OS, so it is checked like a .slate path.
+ * other way, from the Open dialog, the OS or a drop, so it is checked like a .slate path.
  */
 
 import type { z } from 'zod';

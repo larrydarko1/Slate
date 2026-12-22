@@ -167,7 +167,7 @@ export function register(ipc: IpcMain, getWindows: () => BrowserWindow[]): void 
         }
     });
 
-    // A CSV that reached the renderer from the Open dialog or the OS
+    // A CSV that reached the renderer from the Open dialog, the OS or a drop
     ipc.handle('file:readCsv', async (_event, rawFilePath: unknown): Promise<CsvReadResult> => {
         const parsed = CsvPathSchema.safeParse(rawFilePath);
         if (!parsed.success) return { success: false, error: 'INVALID_ARGUMENTS' };
