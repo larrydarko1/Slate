@@ -69,9 +69,7 @@ export function createFormulas(state: SpreadsheetCoreState, deps: FormulasDeps):
         const targetTableName = targetInfo.table.name;
         const quoteTable = (n: string): string => (/^[A-Za-z_]\w*$/.exec(n) !== null ? n : `'${n}'`);
 
-        if (sourceInfo !== null && sourceInfo.canvas.id === targetInfo.canvas.id) {
-            return `${quoteTable(targetTableName)}::${cellRef}`;
-        }
+        if (sourceInfo?.canvas.id === targetInfo.canvas.id) return `${quoteTable(targetTableName)}::${cellRef}`;
 
         const targetCanvasName = targetInfo.canvas.name;
         const quoteCanvas = (n: string): string => (/^[A-Za-z_]\w*$/.exec(n) !== null ? n : `'${n}'`);

@@ -111,7 +111,7 @@ export function useTableStructure(
     }
 
     function onAddRowDragEnd(): void {
-        if (addRowDragState !== null && addRowDragState.added === 0) {
+        if (addRowDragState?.added === 0) {
             ss.addRow(table.value.id);
         } else if (addRowDragState !== null && addRowDragState.added > 0) {
             const { originalCount } = addRowDragState;
@@ -148,7 +148,7 @@ export function useTableStructure(
     }
 
     function onAddColDragEnd(): void {
-        if (addColDragState !== null && addColDragState.added === 0) ss.addColumn(table.value.id);
+        if (addColDragState?.added === 0) ss.addColumn(table.value.id);
         addColDragState = null;
         document.removeEventListener('mousemove', onAddColDragMove);
         document.removeEventListener('mouseup', onAddColDragEnd);
