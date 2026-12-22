@@ -14,6 +14,7 @@ import { notify } from '@/renderer/composables/ui/useNotifications';
 import { createDefaultCanvas } from '@/renderer/types/spreadsheet';
 import { type CsvImportErrorCode, MAX_IMPORT_BYTES, MAX_IMPORT_CELLS } from '@/schemas/csv';
 import type { IpcErrorCode } from '@/schemas/errors';
+import { MAX_SLATE_CHARS } from '@/schemas/file';
 
 export type SpreadsheetFileOps = {
     saveFile: (filePath?: string) => Promise<boolean>;
@@ -49,6 +50,8 @@ const IMPORT_ERROR_REASONS: Record<CsvImportErrorCode, string> = {
 };
 
 const ELECTRON_ONLY = 'Opening and saving files needs the desktop app.';
+
+const TOO_LARGE_TO_SAVE = `The file could not be saved. Slate saves files of up to ${String(MAX_SLATE_CHARS / 1_000_000)} MB; delete some rows or tables, then save again.`;
 
 export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): SpreadsheetFileOps {
     function serializeState(): string {
@@ -104,6 +107,11 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
         }
 
         const content = serializeState();
+        // Main refuses it too, but only as invalid arguments, which reads as the wrong file type
+        if (content.length > MAX_SLATE_CHARS) {
+            notify.error(TOO_LARGE_TO_SAVE);
+            return false;
+        }
         const result = await window.electronAPI.writeFile(targetPath, content);
 
         if (result.success) {

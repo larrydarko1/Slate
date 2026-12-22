@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Moving the active cell with the arrow keys, Tab or Enter past the top or bottom of the window pans the canvas to keep it in view.
 - The release schedule in the README says what happens when a quarter has nothing new: there is no release, rather than one with nothing in it.
 
+### Fixed
+
+- A workbook too large to save now says so, and that the limit is 50 MB. It used to say Slate could only read and write .slate files.
+
 ## [2.1.0] - 2026-11-17
 
 ### Added

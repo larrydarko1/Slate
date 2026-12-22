@@ -3,7 +3,7 @@ import { assert, describe, it, expect, beforeEach, afterEach, vi, type MockInsta
 import { notify } from '@/renderer/composables/ui/useNotifications';
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
 import { MAX_IMPORT_BYTES, MAX_IMPORT_CELLS } from '@/schemas/csv';
-import { FileWriteArgsSchema } from '@/schemas/file';
+import { FileWriteArgsSchema, MAX_SLATE_CHARS } from '@/schemas/file';
 import { stubElectronApi as stubApi } from '@test-utils';
 
 // The bridge is the whole external surface of this module, so it is stubbed rather
@@ -123,6 +123,23 @@ describe('fileOps', () => {
             stubApi({ writeFile: vi.fn().mockResolvedValue({ success: false, error: 'DISK_FULL' }) });
             expect(await ss.saveFile()).toBe(false);
             expect(notifyError).toHaveBeenCalledWith('The file could not be saved. There is not enough disk space.');
+        });
+
+        it('says a workbook is too large to save, and keeps it unsaved', async () => {
+            // Backslashes double when written as JSON, so this table outgrows the cap
+            const api = stubApi({
+                importCsv: vi.fn().mockResolvedValue({
+                    success: true,
+                    imported: { name: 'Paths', rows: [['\\'.repeat(MAX_SLATE_CHARS / 2 + 1)]] },
+                }),
+            });
+            await ss.importCsv();
+            expect(await ss.saveFile('/tmp/book.slate')).toBe(false);
+            expect(api.writeFile).not.toHaveBeenCalled();
+            expect(notifyError).toHaveBeenCalledWith(
+                'The file could not be saved. Slate saves files of up to 50 MB; delete some rows or tables, then save again.',
+            );
+            expect(ss.isDirty.value).toBe(true);
         });
 
         it('refuses outside Electron', async () => {

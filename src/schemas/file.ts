@@ -51,16 +51,6 @@ export const FilePathSchema = z
         error: 'File name must be a plain filename',
     });
 
-/** Spreadsheet payloads are serialized JSON; the cap is a sanity bound, not a format rule. */
-const FileContentSchema = z
-    .string({ error: 'File content must be a string' })
-    .max(50_000_000, { error: 'File content is too large to write' });
-
-export const FileWriteArgsSchema = z.object({
-    filePath: FilePathSchema,
-    content: FileContentSchema,
-});
-
 /** Bounded so a renderer cannot hand the OS an unreadable wall of text. */
 export const ConfirmDialogArgsSchema = z.object({
     message: z.string().min(1).max(500),
@@ -73,6 +63,18 @@ export const SaveDialogDefaultPathSchema = z.string().optional();
 
 /** The only extension Slate reads or writes. */
 export const SLATE_EXTENSION = '.slate';
+
+/** Spreadsheet payloads are serialized JSON; the cap is a sanity bound, not a format rule. */
+export const MAX_SLATE_CHARS = 50_000_000;
+
+const FileContentSchema = z
+    .string({ error: 'File content must be a string' })
+    .max(MAX_SLATE_CHARS, { error: 'File content is too large to write' });
+
+export const FileWriteArgsSchema = z.object({
+    filePath: FilePathSchema,
+    content: FileContentSchema,
+});
 
 /**
  * A plain filename: no directory separators, and not a traversal component.
