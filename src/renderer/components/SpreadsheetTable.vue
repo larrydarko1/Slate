@@ -13,6 +13,7 @@ import { useFillHandle } from '@/renderer/composables/table/useFillHandle';
 import { useRowColReorder } from '@/renderer/composables/table/useRowColReorder';
 import { useTableCellRendering } from '@/renderer/composables/table/useTableCellRendering';
 import { useTableContextMenus } from '@/renderer/composables/table/useTableContextMenus';
+import { useTableKeyboard } from '@/renderer/composables/table/useTableKeyboard';
 import { useTableNotes } from '@/renderer/composables/table/useTableNotes';
 import { useTableStructure } from '@/renderer/composables/table/useTableStructure';
 import { injectSpreadsheet } from '@/renderer/composables/useSpreadsheet';
@@ -80,6 +81,8 @@ const { onColumnContextMenu, onRowContextMenu, onCellContextMenu } = useTableCon
     ctxMenu,
     openNoteEditor,
 );
+
+const { onKeyDown, focusCellEditor } = useTableKeyboard(tableRef, ss, cellInputRef);
 
 const tableStyle = computed((): { left: string; top: string; zIndex: number } => ({
     left: `${props.table.x}px`,
@@ -180,13 +183,7 @@ function onTableMouseDown(): void {
 function onCellDblClick(ci: number, ri: number): void {
     ss.selectCell(props.table.id, ci, ri);
     ss.startEditing();
-    void nextTick((): void => {
-        const inp = cellInputRef.value?.[0];
-        if (inp !== undefined) {
-            inp.focus();
-            inp.select();
-        }
-    });
+    focusCellEditor({ select: true });
 }
 
 function onCellInput(e: Event): void {
@@ -213,83 +210,6 @@ function onCellEditBlur(): void {
     setTimeout((): void => {
         if (ss.isEditing.value) ss.commitEdit();
     }, 100);
-}
-
-function onKeyDown(e: KeyboardEvent): void {
-    // A key typed into the table's name is the name's, not a cell's
-    if (ss.isEditing.value || e.target instanceof HTMLInputElement) return;
-    const ac = ss.activeCell.value;
-    if (ac?.tableId !== props.table.id) return;
-
-    const mod = e.metaKey || e.ctrlKey;
-    if (mod && e.key === 'c') {
-        e.preventDefault();
-        void ss.copyCells();
-        return;
-    }
-    if (mod && e.key === 'x') {
-        e.preventDefault();
-        void ss.cutCells();
-        return;
-    }
-    if (mod && e.key === 'v') {
-        e.preventDefault();
-        void ss.pasteCells();
-        return;
-    }
-
-    if (!mod && ss.handleControlKey(e)) {
-        e.preventDefault();
-        return;
-    }
-
-    switch (e.key) {
-        case 'ArrowUp':
-            e.preventDefault();
-            ss.moveSelection(0, -1);
-            break;
-        case 'ArrowDown':
-            e.preventDefault();
-            ss.moveSelection(0, 1);
-            break;
-        case 'ArrowLeft':
-            e.preventDefault();
-            ss.moveSelection(-1, 0);
-            break;
-        case 'ArrowRight':
-            e.preventDefault();
-            ss.moveSelection(1, 0);
-            break;
-        case 'Tab':
-            e.preventDefault();
-            ss.moveSelection(e.shiftKey ? -1 : 1, 0);
-            break;
-        case 'Enter':
-            e.preventDefault();
-            ss.startEditing();
-            void nextTick((): void => {
-                const inp = cellInputRef.value?.[0];
-                if (inp !== undefined) {
-                    inp.focus();
-                    inp.select();
-                }
-            });
-            break;
-        case 'Delete':
-        case 'Backspace':
-            e.preventDefault();
-            ss.clearActiveCell();
-            break;
-        default:
-            if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                e.preventDefault();
-                ss.startEditing(e.key);
-                void nextTick((): void => {
-                    const inp = cellInputRef.value?.[0];
-                    if (inp !== undefined) inp.focus();
-                });
-            }
-    }
 }
 
 watch(

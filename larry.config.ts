@@ -10,7 +10,7 @@ import { defineConfig } from '@larrydarko/lint-config/config';
  */
 const LENGTH_BASELINE: Record<string, number> = {
     // 265 lines of script and a 245-line template: neither half is over on its own.
-    'src/renderer/components/SpreadsheetTable.vue': 510,
+    'src/renderer/components/SpreadsheetTable.vue': 433,
 };
 
 /** Where the palettes live, shared by the two gates that read them. */
