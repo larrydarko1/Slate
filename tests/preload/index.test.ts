@@ -52,6 +52,7 @@ describe('preload bridge', () => {
                 'log',
                 'onOpenFile',
                 'openExternal',
+                'readCsv',
                 'readFile',
                 'showConfirmDialog',
                 'showOpenDialog',
@@ -89,6 +90,7 @@ describe('preload bridge', () => {
             ['writeFile', 'file:write', ['/tmp/a.slate', '{}'], (bridge) => bridge.writeFile('/tmp/a.slate', '{}')],
             ['readFile', 'file:read', ['/tmp/a.slate'], (bridge) => bridge.readFile('/tmp/a.slate')],
             ['importCsv', 'file:importCsv', [], (bridge) => bridge.importCsv()],
+            ['readCsv', 'file:readCsv', ['/tmp/a.csv'], (bridge) => bridge.readCsv('/tmp/a.csv')],
             [
                 'openExternal',
                 'shell:openExternal',

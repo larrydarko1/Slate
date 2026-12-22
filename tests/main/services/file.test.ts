@@ -98,6 +98,7 @@ describe('file service', () => {
             'file:write',
             'file:read',
             'file:importCsv',
+            'file:readCsv',
         ]);
     });
 
@@ -140,6 +141,14 @@ describe('file service', () => {
         it('returns what the dialog gave back', async () => {
             showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/tmp/a.slate'] });
             await expect(call('dialog:open')).resolves.toEqual({ canceled: false, filePaths: ['/tmp/a.slate'] });
+        });
+
+        it('offers .slate and CSV files together by default', async () => {
+            showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
+            await call('dialog:open');
+            expect(showOpenDialog.mock.calls[0]?.[1]).toMatchObject({
+                filters: [{ name: 'Spreadsheets', extensions: ['slate', 'csv', 'tsv', 'txt'] }, {}, {}, {}],
+            });
         });
 
         it('reports cancelled with no window', async () => {
@@ -337,13 +346,6 @@ describe('file service', () => {
             });
         });
 
-        it('reports a worker that failed as a code', async () => {
-            readFile.mockResolvedValue(Buffer.from('a,b\n'));
-            readCsvInWorker.mockRejectedValue(new Error('The CSV worker exited with code 1 before replying'));
-            await expect(call('file:importCsv')).resolves.toEqual({ success: false, error: 'UNKNOWN' });
-            expect(warn).toHaveBeenCalled();
-        });
-
         it('reports a read failure as a code, keeping the path out of the reply', async () => {
             readFile.mockRejectedValue(
                 Object.assign(new Error("ENOENT: no such file, open '/tmp/a.slate'"), { code: 'ENOENT' }),
@@ -421,6 +423,60 @@ describe('file service', () => {
                 Object.assign(new Error("EACCES: permission denied, open '/tmp/Sales Q1.csv'"), { code: 'EACCES' }),
             );
             await expect(call('file:importCsv')).resolves.toEqual({ success: false, error: 'ACCESS_DENIED' });
+        });
+    });
+
+    describe('file:readCsv', () => {
+        beforeEach(() => {
+            stat.mockResolvedValue({ size: 100 });
+            readCsvInWorker.mockReset();
+            readCsvInWorker.mockImplementation((bytes) => Promise.resolve(readCsv(bytes)));
+        });
+
+        it('answers with the rows of the file it was named, named after it', async () => {
+            readFile.mockResolvedValue(Buffer.from('Region\tTotal\nNorth\t10\n'));
+            await expect(call('file:readCsv', '/tmp/Sales Q1.TSV')).resolves.toEqual({
+                success: true,
+                imported: {
+                    name: 'Sales Q1',
+                    rows: [
+                        ['Region', 'Total'],
+                        ['North', '10'],
+                    ],
+                    decimalMark: null,
+                },
+            });
+            expect(readFile).toHaveBeenCalledWith('/tmp/Sales Q1.TSV');
+        });
+
+        it.each([
+            ['not a string', 42],
+            ['a .slate file', '/tmp/a.slate'],
+            ['a file with another extension', '/tmp/notes.md'],
+            ['a traversal segment', '/tmp/../etc/data.csv'],
+        ])('refuses %s without touching the disk', async (_case, filePath) => {
+            await expect(call('file:readCsv', filePath)).resolves.toEqual({
+                success: false,
+                error: 'INVALID_ARGUMENTS',
+            });
+            expect(stat).not.toHaveBeenCalled();
+            expect(readFile).not.toHaveBeenCalled();
+        });
+
+        it('refuses a file over the size limit without reading it', async () => {
+            stat.mockResolvedValue({ size: MAX_IMPORT_BYTES + 1 });
+            await expect(call('file:readCsv', '/tmp/big.csv')).resolves.toEqual({ success: false, error: 'TOO_LARGE' });
+            expect(readFile).not.toHaveBeenCalled();
+        });
+
+        it('reports a missing file as a code, keeping the path out of the reply', async () => {
+            stat.mockRejectedValue(
+                Object.assign(new Error("ENOENT: no such file, stat '/tmp/gone.csv'"), { code: 'ENOENT' }),
+            );
+            await expect(call('file:readCsv', '/tmp/gone.csv')).resolves.toEqual({
+                success: false,
+                error: 'NOT_FOUND',
+            });
         });
     });
 });

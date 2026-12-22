@@ -87,7 +87,7 @@ onMounted((): void => {
     // A blank canvas with nothing on it gives the user nowhere to start.
     if (ss.tables.value.length === 0) ss.addTable();
 
-    // Listen for files opened via OS file association (double-click .slate)
+    // Files the OS opened with Slate: a double-click, Open with, or a drop on the Dock icon
     window.electronAPI?.onOpenFile((filePath: string): void => {
         void ss.loadFileFromPath(filePath);
     });

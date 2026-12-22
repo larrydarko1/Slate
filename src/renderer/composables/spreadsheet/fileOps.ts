@@ -1,6 +1,7 @@
 /**
  * createFileOps — file operations, serialization, deserialization, and migration.
- * Owns: save, saveAs, open, loadFileFromPath, newFile, importCsv, serialize/deserialize,
+ * Owns: save, saveAs, open (a .slate, or a CSV as a new document), loadFileFromPath, newFile,
+ * importCsv, serialize/deserialize,
  * and what the user is told when one of them fails.
  * Does NOT own: reactive state (state.ts), recalculation (formulaEngine.ts), the
  * file format and its migrations (documentSchema.ts), building the imported table (tables.ts).
@@ -12,9 +13,16 @@ import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/help
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
 import { notify } from '@/renderer/composables/ui/useNotifications';
 import { createDefaultCanvas } from '@/renderer/types/spreadsheet';
-import { type CsvImportErrorCode, type ImportedCsv, MAX_IMPORT_BYTES, MAX_IMPORT_CELLS } from '@/schemas/csv';
+import {
+    type CsvImportErrorCode,
+    type ImportedCsv,
+    CSV_EXTENSIONS,
+    hasCsvExtension,
+    MAX_IMPORT_BYTES,
+    MAX_IMPORT_CELLS,
+} from '@/schemas/csv';
 import type { IpcErrorCode } from '@/schemas/errors';
-import { MAX_SLATE_CHARS } from '@/schemas/file';
+import { MAX_SLATE_CHARS, SLATE_EXTENSION } from '@/schemas/file';
 
 export type SpreadsheetFileOps = {
     saveFile: (filePath?: string) => Promise<boolean>;
@@ -35,7 +43,7 @@ type FileOpsDeps = {
 
 /** What the user is told for each code the file handlers answer with. */
 const FILE_ERROR_REASONS: Record<IpcErrorCode, string> = {
-    INVALID_ARGUMENTS: 'Slate can only read and write .slate files.',
+    INVALID_ARGUMENTS: `Slate opens .slate files and ${CSV_EXTENSIONS.join(', ')} files, and saves .slate files.`,
     ACCESS_DENIED: 'Slate does not have permission to use that file.',
     NOT_FOUND: 'The file could not be found.',
     DISK_FULL: 'There is not enough disk space.',
@@ -54,6 +62,9 @@ const ELECTRON_ONLY = 'Opening and saving files needs the desktop app.';
 const TOO_LARGE_TO_SAVE = `The file could not be saved. Slate saves files of up to ${String(MAX_SLATE_CHARS / 1_000_000)} MB; delete some rows or tables, then save again.`;
 
 export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): SpreadsheetFileOps {
+    // Where the first save offers to put a document opened from a CSV: beside it, under its name
+    let suggestedSavePath: string | null = null;
+
     function serializeState(): string {
         return JSON.stringify(
             {
@@ -102,7 +113,7 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
         let targetPath = filePath !== undefined && filePath !== '' ? filePath : state.currentFilePath.value;
 
         if (targetPath === null || targetPath === '') {
-            targetPath = await findSavePath(undefined);
+            targetPath = await findSavePath(suggestedSavePath ?? undefined);
             if (targetPath === null) return false;
         }
 
@@ -130,7 +141,7 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
             notify.error(ELECTRON_ONLY);
             return false;
         }
-        const targetPath = await findSavePath(state.currentFilePath.value ?? undefined);
+        const targetPath = await findSavePath(state.currentFilePath.value ?? suggestedSavePath ?? undefined);
         if (targetPath === null) return false;
         return await saveFile(targetPath);
     }
@@ -151,12 +162,14 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
 
     async function loadFileFromPath(filePath: string): Promise<boolean> {
         if (window.electronAPI === undefined) return false;
+        if (hasCsvExtension(filePath)) return openCsv(filePath);
 
         const readResult = await window.electronAPI.readFile(filePath);
 
         if (readResult.success && readResult.content !== undefined && readResult.content !== '') {
             if (deserializeState(readResult.content)) {
                 state.currentFilePath.value = filePath;
+                suggestedSavePath = null;
                 // A file saved while panned away from its tables would otherwise open
                 // looking empty. Measured after the render, since only it has their sizes.
                 await nextTick();
@@ -179,6 +192,7 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
         state.activeChartId.value = null;
         state.isEditing.value = false;
         state.currentFilePath.value = null;
+        suggestedSavePath = null;
         state.isDirty.value = false;
         deps.clearUndoHistory();
         state.counters.maxZ = 0;
@@ -194,12 +208,29 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
 
         const result = await window.electronAPI.importCsv();
         if (!result.success) {
-            notify.error(importFailureMessage(result.error));
+            notify.error(csvFailureMessage('imported', result.error));
             return false;
         }
         if (result.imported === null) return false;
 
         deps.addImportedTable(result.imported);
+        return true;
+    }
+
+    // A CSV opens the way Numbers and Excel open one: as a new, unsaved document,
+    // so a save writes a .slate and never overwrites the CSV with JSON
+    async function openCsv(filePath: string): Promise<boolean> {
+        const result = await window.electronAPI?.readCsv(filePath);
+        if (result === undefined) return false;
+        if (!result.success) {
+            notify.error(csvFailureMessage('opened', result.error));
+            return false;
+        }
+        newFile();
+        deps.addImportedTable(result.imported);
+        deps.clearUndoHistory();
+        state.isDirty.value = true;
+        suggestedSavePath = `${filePath.slice(0, filePath.lastIndexOf('.'))}${SLATE_EXTENSION}`;
         return true;
     }
 
@@ -217,6 +248,6 @@ function fileFailureMessage(action: 'saved' | 'opened', code: IpcErrorCode | und
     return `The file could not be ${action}. ${FILE_ERROR_REASONS[code ?? 'UNKNOWN']}`;
 }
 
-function importFailureMessage(code: CsvImportErrorCode): string {
-    return `The file could not be imported. ${IMPORT_ERROR_REASONS[code]}`;
+function csvFailureMessage(action: 'imported' | 'opened', code: CsvImportErrorCode): string {
+    return `The file could not be ${action}. ${IMPORT_ERROR_REASONS[code]}`;
 }

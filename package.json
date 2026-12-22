@@ -94,6 +94,15 @@
                 "mimeType": "application/x-slate",
                 "role": "Editor",
                 "icon": "build/slate"
+            },
+            {
+                "ext": [
+                    "csv",
+                    "tsv"
+                ],
+                "name": "CSV",
+                "role": "Viewer",
+                "rank": "Alternate"
             }
         ],
         "files": [
@@ -150,6 +159,10 @@
                 "tar.gz"
             ],
             "category": "Office",
+            "mimeTypes": [
+                "text/csv",
+                "text/tab-separated-values"
+            ],
             "maintainer": "Lorenzo Mazzola",
             "vendor": "Lorenzo Mazzola",
             "synopsis": "A free, canvas-based spreadsheet app. Tables, charts and text boxes on an infinite canvas, saved as local .slate files.",

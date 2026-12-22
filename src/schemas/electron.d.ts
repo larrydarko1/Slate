@@ -7,7 +7,7 @@
  * renderer's `window.electronAPI`. That is what stops the two from drifting —
  * a renamed method fails the type check instead of at the first click.
  */
-import type { CsvImportResult } from '@/schemas/csv';
+import type { CsvImportResult, CsvReadResult } from '@/schemas/csv';
 import type {
     ConfirmDialogOptions,
     FileReadResult,
@@ -30,6 +30,8 @@ export type ElectronAPI = {
     readFile: (filePath: string) => Promise<FileReadResult>;
     /** Opens a file dialog in main and answers with the picked CSV's rows. */
     importCsv: () => Promise<CsvImportResult>;
+    /** Reads a CSV the renderer already has a path for, from the Open dialog or the OS. */
+    readCsv: (filePath: string) => Promise<CsvReadResult>;
 
     /** Subscribes to files the OS opened with Slate. Returns its own unsubscribe. */
     onOpenFile: (callback: (filePath: string) => void) => () => void;

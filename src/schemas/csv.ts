@@ -1,15 +1,20 @@
 /**
  * csv — the shapes that cross the IPC boundary for importing a CSV file.
- * Owns: the `file:importCsv` reply, its failure codes, and the import limits both
- * ends read: main refuses past them, the renderer names them to the user.
- * Does NOT own: the parsing (main/lib/csv.ts), the handler (main/services/file.ts),
+ * Owns: the `file:importCsv` and `file:readCsv` replies, their failure codes, the
+ * extensions read as CSV, and the import limits both ends read: main refuses past
+ * them, the renderer names them to the user.
+ * Does NOT own: the parsing (main/lib/csv.ts), the handlers (main/services/file.ts),
  * turning rows into a table (renderer fileOps).
  *
- * The channel takes no arguments: main opens the dialog and reads the file the
- * user picked, so the renderer never names a path.
+ * `file:importCsv` takes no arguments: main opens the dialog and reads the file the
+ * user picked. `file:readCsv` takes a path for a file that reached the renderer some
+ * other way, from the Open dialog or the OS, so it is checked like a .slate path.
  */
 
+import type { z } from 'zod';
+
 import type { IpcErrorCode } from '@/schemas/errors';
+import { buildPathSchema } from '@/schemas/file';
 
 /** The mark a number's decimal part follows: 1.5 or 1,5. */
 export type DecimalMark = '.' | ',';
@@ -29,12 +34,21 @@ export type CsvImportErrorCode = IpcErrorCode | (typeof CSV_PARSE_ERRORS)[number
 export type CsvImportResult =
     { success: true; imported: ImportedCsv | null } | { success: false; error: CsvImportErrorCode };
 
+export type CsvReadResult = { success: true; imported: ImportedCsv } | { success: false; error: CsvImportErrorCode };
+
 /**
  * What the parser refuses. TOO_LARGE: past a limit below. MALFORMED: a quoted
  * field is never closed, so the rest of the file would land in one cell.
  * EMPTY: no rows at all.
  */
 export const CSV_PARSE_ERRORS = ['TOO_LARGE', 'MALFORMED', 'EMPTY'] as const;
+
+/** Read as CSV in any case (DATA.CSV too); .txt is what Excel names a tab-separated export. */
+export const CSV_EXTENSIONS = ['.csv', '.tsv', '.txt'] as const;
+
+export const CsvPathSchema: z.ZodType<string> = buildPathSchema(hasCsvExtension, {
+    error: 'Only .csv, .tsv and .txt files can be read as CSV',
+});
 
 /** Kept under the .slate write cap: 250,000 cells save to about 27 MB. */
 export const MAX_IMPORT_CELLS = 250_000;
@@ -45,3 +59,8 @@ export const MAX_IMPORT_CELLS = 250_000;
  * 250,000 cells writes about 47 MB of .slate, under the 50 MB write cap.
  */
 export const MAX_IMPORT_BYTES = 20_000_000;
+
+export function hasCsvExtension(filePath: string): boolean {
+    const lower = filePath.toLowerCase();
+    return CSV_EXTENSIONS.some((extension): boolean => lower.endsWith(extension));
+}

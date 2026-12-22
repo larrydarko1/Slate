@@ -10,6 +10,8 @@ import { stubElectronApi as stubApi } from '@test-utils';
 // than mocked at the import boundary: every path here is "what did the composable
 // ask Electron to do, and what did it do with the answer".
 
+const JOBS_CSV = { name: 'Jobs', rows: [['Company'], ['Klarna']], decimalMark: '.' } as const;
+
 const JOBS_FILE = JSON.stringify({
     version: '2.0',
     canvases: [
@@ -296,6 +298,63 @@ describe('fileOps', () => {
                 expect(ss.canvasOffset.value).toStrictEqual({ x: 20, y: 10 });
                 expect(ss.canvasZoom.value).toBe(0.76);
             });
+        });
+    });
+
+    describe('opening a CSV', () => {
+        it('opens it as a new, unsaved document holding one table', async () => {
+            const api = stubApi({ readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }) });
+            ss.addTable();
+            expect(await ss.loadFileFromPath('/data/jobs.csv')).toBe(true);
+            expect(api.readCsv).toHaveBeenCalledWith('/data/jobs.csv');
+            expect(api.readFile).not.toHaveBeenCalled();
+            expect(ss.canvases.value).toHaveLength(1);
+            expect(ss.tables.value.map((t) => t.name)).toEqual(['Jobs']);
+            expect(ss.currentFilePath.value).toBeNull();
+            expect(ss.isDirty.value).toBe(true);
+            expect(ss.canUndo.value).toBe(false);
+        });
+
+        it('opens one the dialog picked', async () => {
+            const api = stubApi({
+                showOpenDialog: vi.fn().mockResolvedValue({ canceled: false, filePaths: ['/data/JOBS.TSV'] }),
+                readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }),
+            });
+            expect(await ss.openFile()).toBe(true);
+            expect(api.readCsv).toHaveBeenCalledWith('/data/JOBS.TSV');
+        });
+
+        it('offers to save it beside the CSV as a .slate, never over it', async () => {
+            const api = stubApi({ readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }) });
+            await ss.loadFileFromPath('/data/jobs.2026.csv');
+            await ss.saveFile();
+            expect(api.showSaveDialog).toHaveBeenCalledWith('/data/jobs.2026.slate');
+            expect(api.writeFile).toHaveBeenCalledWith('/tmp/book.slate', expect.any(String));
+        });
+
+        it('offers the same place to Save As', async () => {
+            const api = stubApi({ readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }) });
+            await ss.loadFileFromPath('/data/jobs.csv');
+            await ss.saveAsFile();
+            expect(api.showSaveDialog).toHaveBeenCalledWith('/data/jobs.slate');
+        });
+
+        it('forgets that place once a new document starts', async () => {
+            const api = stubApi({ readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }) });
+            await ss.loadFileFromPath('/data/jobs.csv');
+            ss.newFile();
+            await ss.saveFile();
+            expect(api.showSaveDialog).toHaveBeenCalledWith(undefined);
+        });
+
+        it('says why it could not be opened, and keeps the document that was open', async () => {
+            stubApi({ readCsv: vi.fn().mockResolvedValue({ success: false, error: 'MALFORMED' }) });
+            ss.addTable();
+            expect(await ss.loadFileFromPath('/data/broken.csv')).toBe(false);
+            expect(notifyError).toHaveBeenCalledWith(
+                'The file could not be opened. It has a quoted field that is never closed.',
+            );
+            expect(ss.tables.value).toHaveLength(1);
         });
     });
 

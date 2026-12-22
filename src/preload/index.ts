@@ -29,6 +29,7 @@ const api: ElectronAPI = {
     writeFile: (filePath: string, content: string) => ipcRenderer.invoke('file:write', filePath, content),
     readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
     importCsv: () => ipcRenderer.invoke('file:importCsv'),
+    readCsv: (filePath: string) => ipcRenderer.invoke('file:readCsv', filePath),
 
     // ── Files opened via OS file association ─────────────────────────────────
     onOpenFile: (callback: (filePath: string) => void) => {

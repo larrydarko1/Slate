@@ -4,7 +4,7 @@
  * Does NOT own: file I/O (src/main/services/file.ts), external URLs
  * (src/main/services/shell.ts), spreadsheet logic (src/renderer).
  * IPC handler ownership:
- *   file-service → dialog:save, dialog:open, dialog:confirm, file:write, file:read, file:importCsv
+ *   file-service → dialog:save, dialog:open, dialog:confirm, file:write, file:read, file:importCsv, file:readCsv
  *   shell-service → shell:openExternal
  *   log-service → log:error
  */
@@ -21,6 +21,8 @@ import { log } from '@/main/lib/logger';
 import * as fileService from '@/main/services/file';
 import * as logService from '@/main/services/log';
 import * as shellService from '@/main/services/shell';
+import { hasCsvExtension } from '@/schemas/csv';
+import { SLATE_EXTENSION } from '@/schemas/file';
 
 let mainWindow: BrowserWindow | null = null;
 // False between creating a window and its first paint: a file sent then would
@@ -28,8 +30,8 @@ let mainWindow: BrowserWindow | null = null;
 let mainWindowReady = false;
 let fileToOpen: string | null = null;
 
-// The file a .slate double-click asked for, if the OS named one at launch.
-const cliFile = process.argv.find((arg) => arg.endsWith('.slate') && existsSync(arg));
+// The file a double-click or Open with asked for, if the OS named one at launch.
+const cliFile = findOpenableFile(process.argv);
 
 // Taken before anything else runs: a second launch has to find the lock already
 // held, or both processes go on to open a window.
@@ -178,6 +180,11 @@ function openFile(filePath: string): void {
     mainWindow.focus();
 }
 
+/** The first argument naming a file Slate opens that exists, or null when none does. */
+function findOpenableFile(argv: readonly string[]): string | null {
+    return argv.find((arg) => (arg.endsWith(SLATE_EXTENSION) || hasCsvExtension(arg)) && existsSync(arg)) ?? null;
+}
+
 // ─── macOS: Handle open-file event ───────────────────────────────────────────
 // Fires BEFORE app is ready when launching via file association,
 // and AFTER ready when the app is already running.
@@ -187,9 +194,9 @@ app.on('open-file', (event, filePath) => {
     openFile(filePath);
 });
 
-// ─── Linux: Check CLI args for .slate file ───────────────────────────────────
+// ─── Linux: Check CLI args for a file to open ────────────────────────────────
 
-if (cliFile !== undefined) fileToOpen = cliFile;
+if (cliFile !== null) fileToOpen = cliFile;
 
 // ─── Single-instance lock ────────────────────────────────────────────────────
 
@@ -197,8 +204,8 @@ if (!gotLock) {
     app.quit();
 } else {
     app.on('second-instance', (_event, argv) => {
-        const file = argv.find((arg) => arg.endsWith('.slate') && existsSync(arg));
-        if (file !== undefined) openFile(file);
+        const file = findOpenableFile(argv);
+        if (file !== null) openFile(file);
     });
 
     void app.whenReady().then(() => {

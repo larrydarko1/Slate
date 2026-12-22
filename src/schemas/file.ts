@@ -38,18 +38,9 @@ export type ConfirmDialogOptions = { message: string; detail?: string; confirmLa
  * replaces checked `path.basename(filePath)`, which cannot fail for traversal:
  * basename('../../etc/passwd.slate') is 'passwd.slate', a perfectly plain name.
  */
-export const FilePathSchema = z
-    .string({ error: 'File path must be a string' })
-    .min(1, { error: 'File path must not be empty' })
-    .refine((filePath) => filePath.endsWith(SLATE_EXTENSION), {
-        error: 'Only .slate files can be read or written',
-    })
-    .refine((filePath) => !segmentsOf(filePath).includes('..'), {
-        error: 'File path must not contain a traversal segment',
-    })
-    .refine((filePath) => isSafeFileName(lastSegmentOf(filePath)), {
-        error: 'File name must be a plain filename',
-    });
+export const FilePathSchema = buildPathSchema((filePath) => filePath.endsWith(SLATE_EXTENSION), {
+    error: 'Only .slate files can be read or written',
+});
 
 /** Bounded so a renderer cannot hand the OS an unreadable wall of text. */
 export const ConfirmDialogArgsSchema = z.object({
@@ -75,6 +66,26 @@ export const FileWriteArgsSchema = z.object({
     filePath: FilePathSchema,
     content: FileContentSchema,
 });
+
+/**
+ * A path the renderer may name, holding a file `hasExtension` accepts. Every kind of
+ * file Slate reads goes through this, so each gets the same traversal checks.
+ */
+export function buildPathSchema(
+    hasExtension: (filePath: string) => boolean,
+    { error }: { error: string },
+): z.ZodType<string> {
+    return z
+        .string({ error: 'File path must be a string' })
+        .min(1, { error: 'File path must not be empty' })
+        .refine(hasExtension, { error })
+        .refine((filePath) => !segmentsOf(filePath).includes('..'), {
+            error: 'File path must not contain a traversal segment',
+        })
+        .refine((filePath) => isSafeFileName(lastSegmentOf(filePath)), {
+            error: 'File name must be a plain filename',
+        });
+}
 
 /**
  * A plain filename: no directory separators, and not a traversal component.
