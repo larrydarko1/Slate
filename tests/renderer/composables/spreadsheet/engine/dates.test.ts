@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 
 import {
     dateToSerial,
+    findColumnDateOrder,
     formatDate,
     parseDate,
     serialToDate,
@@ -168,6 +169,19 @@ describe('month names in the system language', () => {
         setDateLocale('it-IT');
         setDateLocale('de-DE');
         expect(parseDate('4 marzo 2026')).toBeNull();
+    });
+});
+
+describe('findColumnDateOrder', () => {
+    it.each([
+        [['Due', '04/03/2026', '25/12/2026'], 'DMY'],
+        [['04/03/2026', '12/25/2026', ''], 'MDY'],
+        [['31.1.26'], 'DMY'],
+        [['04/03/2026', '05/06/2026'], null],
+        [['25/12/2026', '12/25/2026'], null],
+        [['2026-12-25', 'Total 25/12', '13'], null],
+    ] as const)('finds %j in the order %s', (texts, order) => {
+        expect(findColumnDateOrder(texts)).toBe(order);
     });
 });
 

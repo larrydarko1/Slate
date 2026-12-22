@@ -9,7 +9,7 @@ import {
     isControlType,
     limitsOf,
 } from '@/renderer/composables/spreadsheet/controls';
-import type { CellDataType } from '@/renderer/composables/spreadsheet/engine/cellTypes';
+import type { CellDataType, DetectOptions } from '@/renderer/composables/spreadsheet/engine/cellTypes';
 import {
     detectType,
     formatCellDisplay,
@@ -22,7 +22,6 @@ import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/help
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
 import type { Cell, CellFormat, CellFormatUpdate } from '@/renderer/types/spreadsheet';
 import { generateId, createEmptyCell } from '@/renderer/types/spreadsheet';
-import type { DecimalMark } from '@/schemas/csv';
 
 export type SpreadsheetCells = {
     findCell: (tableId: string, col: number, row: number) => Cell | null;
@@ -233,13 +232,10 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
 
 /**
  * What a cell holds for text typed into it, its type detected. Text starting
- * with `=` is not read as a formula here. `decimalMark` reads numbers by a
- * file's convention instead of the system's.
+ * with `=` is not read as a formula here. `options` read numbers and dates
+ * by a file's convention instead of the system's.
  */
-export function toTypedValue(
-    raw: string,
-    options: { decimalMark?: DecimalMark } = {},
-): Pick<Cell, 'value' | 'cellType'> {
+export function toTypedValue(raw: string, options: DetectOptions = {}): Pick<Cell, 'value' | 'cellType'> {
     if (raw === '') return { value: null, cellType: 'empty' };
     const detected = detectType(raw, options);
     if (detected.numericValue !== null && detected.type !== 'text') {

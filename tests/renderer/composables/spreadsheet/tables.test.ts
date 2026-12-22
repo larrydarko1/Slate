@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, beforeEach } from 'vitest';
 
+import { dateToSerial, setDateLocale } from '@/renderer/composables/spreadsheet/engine/dates';
 import { setNumberLocale } from '@/renderer/composables/spreadsheet/engine/numbers';
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
 
@@ -25,6 +26,7 @@ describe('tables', () => {
 
     afterEach(() => {
         setNumberLocale('');
+        setDateLocale('');
     });
 
     describe('CRUD', () => {
@@ -157,6 +159,33 @@ describe('tables', () => {
                 ['float', 1.5],
                 ['text', '1.5'],
             ]);
+        });
+
+        it("reads a column's dates in the order one of them proves, whatever the region", () => {
+            setDateLocale('it-IT');
+            ss.addImportedTable({
+                name: 'Orders',
+                rows: [
+                    ['Shipped', 'Paid'],
+                    ['04/03/2026', '04/03/2026'],
+                    ['12/25/2026', '25/12/2026'],
+                ],
+                decimalMark: null,
+            });
+            expect(
+                imported(ss)
+                    .rows.slice(1)
+                    .map((row) => row.map((cell) => cell.value)),
+            ).toEqual([
+                [dateToSerial(2026, 4, 3), dateToSerial(2026, 3, 4)],
+                [dateToSerial(2026, 12, 25), dateToSerial(2026, 12, 25)],
+            ]);
+        });
+
+        it("reads a column's dates in the region's order when none of them proves one", () => {
+            setDateLocale('en-US');
+            ss.addImportedTable({ name: 'Orders', rows: [['04/03/2026']], decimalMark: null });
+            expect(imported(ss).rows[0]![0]).toMatchObject({ cellType: 'date', value: dateToSerial(2026, 4, 3) });
         });
 
         it('pads short rows with empty cells to the widest row', () => {

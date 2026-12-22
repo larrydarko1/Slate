@@ -1,6 +1,7 @@
 /**
  * dates — the calendar arithmetic behind the date cell type.
- * Owns: serial numbers, parsing typed dates, formatting them for display.
+ * Owns: serial numbers, parsing typed dates, the day/month order a column of
+ * dates proves, formatting dates for display.
  * Does NOT own: type detection (cellTypes.ts), date functions (evaluator.ts).
  *
  * A date is stored as a serial number: whole days since 30 December 1899, the
@@ -86,6 +87,23 @@ export function parseDate(text: string, order: DateOrder = dateOrder): number | 
 }
 
 /**
+ * The order a column of dates is written in, when one of them proves it: a
+ * first number over 12 can only be the day (25/12/2026), a second one only the
+ * day after the month (12/25/2026). Null when none does, or when the column
+ * proves both and so follows no one order.
+ */
+export function findColumnDateOrder(texts: readonly string[]): DateOrder | null {
+    let proven: DateOrder | null = null;
+    for (const text of texts) {
+        const order = findProvenOrder(text);
+        if (order === null) continue;
+        if (proven !== null && order !== proven) return null;
+        proven = order;
+    }
+    return proven;
+}
+
+/**
  * A serial written as a date the way `order` reads it back: 2026-03-04 for
  * YMD, 04/03/2026 for DMY, 03/04/2026 for MDY. A fraction of a day is dropped.
  */
@@ -122,6 +140,15 @@ function findNamedParts(text: string): DateParts | null {
     const month = monthNames.get(toMonthKey(groups?.['month'] ?? ''));
     if (groups === undefined || month === undefined) return null;
     return { year: toFullYear(groups['year'] ?? ''), month, day: Number(groups['day'] ?? '') };
+}
+
+function findProvenOrder(text: string): DateOrder | null {
+    const [, a = '', b = '', c = ''] = NUMERIC_DATE.exec(text.trim()) ?? [];
+    if (a.length > 2 || (c.length !== 4 && c.length !== 2)) return null;
+    const [first, second] = [Number(a), Number(b)];
+    if (first > 12 && first <= 31 && second <= 12) return 'DMY';
+    if (second > 12 && second <= 31 && first <= 12) return 'MDY';
+    return null;
 }
 
 function toFullYear(digits: string): number {

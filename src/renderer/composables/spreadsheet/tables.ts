@@ -4,6 +4,8 @@
  * Does NOT own: reordering (tableReorder.ts), sorting (tableSort.ts), cell access (cells.ts).
  */
 import { toTypedValue } from '@/renderer/composables/spreadsheet/cells';
+import type { DetectOptions } from '@/renderer/composables/spreadsheet/engine/cellTypes';
+import { findColumnDateOrder } from '@/renderer/composables/spreadsheet/engine/dates';
 import type { SpreadsheetFormulaEngine } from '@/renderer/composables/spreadsheet/formulaEngine';
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
@@ -11,7 +13,7 @@ import { createTableReorder } from '@/renderer/composables/spreadsheet/tableReor
 import { createTableSort } from '@/renderer/composables/spreadsheet/tableSort';
 import type { Cell, SpreadsheetTable, MergedRegion } from '@/renderer/types/spreadsheet';
 import { generateId, createEmptyCell, createDefaultTable } from '@/renderer/types/spreadsheet';
-import type { ImportedCsv } from '@/schemas/csv';
+import type { DecimalMark, ImportedCsv } from '@/schemas/csv';
 
 export type SpreadsheetTables = {
     addTable: () => void;
@@ -70,7 +72,6 @@ export function createTables(state: SpreadsheetCoreState, deps: TablesDeps): Spr
      * convention, short rows padded with empty cells, the first row its header.
      */
     function addImportedTable({ name, rows, decimalMark }: ImportedCsv): void {
-        const options = decimalMark === null ? {} : { decimalMark };
         deps.pushUndo();
         state.counters.tableCount++;
         let columnCount = 0;
@@ -82,9 +83,7 @@ export function createTables(state: SpreadsheetCoreState, deps: TablesDeps): Spr
             y: 0,
             zIndex: 0,
             columns: Array.from({ length: columnCount }, () => ({ id: generateId('col'), width: 120 })),
-            rows: rows.map((row): Cell[] =>
-                Array.from({ length: columnCount }, (_, col): Cell => toTypedValue(row[col] ?? '', options)),
-            ),
+            rows: toTypedRows(rows, columnCount, decimalMark),
             headerRows: 1,
             mergedRegions: [],
         });
@@ -403,4 +402,17 @@ export function createTables(state: SpreadsheetCoreState, deps: TablesDeps): Spr
         deleteSelectedRows,
         deleteSelectedColumns,
     };
+}
+
+/**
+ * A file's rows as cells, each typed as if it had been typed, by the file's
+ * convention where it has one. A column's dates follow the order the column
+ * proves, since the system's region says nothing about where the file was made.
+ */
+function toTypedRows(rows: string[][], columnCount: number, decimalMark: DecimalMark | null): Cell[][] {
+    const columnOptions = Array.from({ length: columnCount }, (_, col): DetectOptions => {
+        const dateOrder = findColumnDateOrder(rows.map((row) => row[col] ?? ''));
+        return { ...(decimalMark === null ? {} : { decimalMark }), ...(dateOrder === null ? {} : { dateOrder }) };
+    });
+    return rows.map((row) => columnOptions.map((options, col): Cell => toTypedValue(row[col] ?? '', options)));
 }

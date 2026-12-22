@@ -5,7 +5,7 @@
  * writing plain numbers in the system's decimal mark (numbers.ts).
  */
 
-import { formatDate, parseDate } from '@/renderer/composables/spreadsheet/engine/dates';
+import { type DateOrder, formatDate, parseDate } from '@/renderer/composables/spreadsheet/engine/dates';
 import { parsePlainNumber, toLocalDecimal } from '@/renderer/composables/spreadsheet/engine/numbers';
 import type { DecimalMark } from '@/schemas/csv';
 
@@ -30,8 +30,11 @@ type TypedValue = {
     rawInput: string; // what the user originally typed
 };
 
-/** `decimalMark` reads numbers by a file's convention instead of the system's. */
-type DetectOptions = { decimalMark?: DecimalMark };
+/**
+ * `decimalMark` reads numbers, and `dateOrder` dates, by a file's convention
+ * instead of the system's.
+ */
+export type DetectOptions = { decimalMark?: DecimalMark; dateOrder?: DateOrder };
 
 /** Decimals a number shows until the cell is given its own with the toolbar buttons. */
 export const DEFAULT_DECIMAL_PLACES = 2;
@@ -93,9 +96,9 @@ export function detectType(raw: string, options: DetectOptions = {}): TypedValue
         return { type: plain.isWhole ? 'integer' : 'float', numericValue: plain.value, rawInput: trimmed };
     }
 
-    // Date (2026-03-04, or 04/03/2026 in the locale's day/month order), held
-    // as its serial number
-    const serial = parseDate(trimmed);
+    // Date (2026-03-04, 4 March 2026, or 04/03/2026 in the locale's day/month
+    // order), held as its serial number
+    const serial = parseDate(trimmed, options.dateOrder);
     if (serial !== null) return { type: 'date', numericValue: serial, rawInput: trimmed };
 
     // URL (http:// or https://)
