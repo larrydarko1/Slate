@@ -13,11 +13,11 @@ import type { CellDataType } from '@/renderer/composables/spreadsheet/engine/cel
 import {
     detectType,
     formatCellDisplay,
+    formatEditText,
     getTypeAlignment,
     isCheckedValue,
     isNumericType,
 } from '@/renderer/composables/spreadsheet/engine/cellTypes';
-import { formatDate } from '@/renderer/composables/spreadsheet/engine/dates';
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
 import type { Cell, CellFormat, CellFormatUpdate } from '@/renderer/types/spreadsheet';
@@ -115,10 +115,8 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
         if (cell === null) return '';
         if (cell.formula !== undefined) return `=${cell.formula}`;
         if (cell.value === null) return '';
-        // A date is held as its serial; editing it should show the date, and
-        // committing that unchanged should read back the same date.
-        if (cell.cellType === 'date' && typeof cell.value === 'number') return formatDate(cell.value);
         if (cell.cellType === 'checkbox') return isCheckedValue(cell.value) ? 'TRUE' : 'FALSE';
+        if (typeof cell.value === 'number') return formatEditText(cell.value, cell.cellType);
         return String(cell.value);
     }
 

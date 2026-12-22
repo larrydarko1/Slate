@@ -1,6 +1,6 @@
 /**
  * cellTypes — type detection, formatting, and hierarchy for cell values.
- * Owns: CellDataType, detectType, formatCellDisplay, resolveType, getTypeLabel, isCheckedValue.
+ * Owns: CellDataType, detectType, formatCellDisplay, formatEditText, resolveType, getTypeLabel, isCheckedValue.
  * Does NOT own: formula parsing (parser.ts), evaluation (evaluator.ts).
  */
 
@@ -234,6 +234,34 @@ export function formatCellDisplay(value: unknown, type: CellDataType, decimalPla
 }
 
 /**
+ * The text editing a number starts from: its full value, written so that
+ * committing it unchanged reads back the same value and type. $12.50 edits as
+ * $12.5, not 12.5, which would come back a plain decimal.
+ */
+export function formatEditText(value: number, type: CellDataType): string {
+    const sign = value < 0 ? '-' : '';
+    const digits = toPlainNumber(Math.abs(value));
+    switch (type) {
+        case 'boolean':
+            return value !== 0 ? 'TRUE' : 'FALSE';
+        case 'date':
+            return formatDate(value);
+        // Rounded to 15 digits, or 7% would edit as 7.000000000000001%
+        case 'percent':
+            return `${toPlainNumber(Number((value * 100).toPrecision(15)))}%`;
+        case 'currency_usd':
+            return `${sign}$${digits}`;
+        case 'currency_eur':
+            return `${sign}€${digits.replace('.', ',')}`;
+        // A decimal keeps its point, or 2.0 would come back a whole number
+        case 'float':
+            return Number.isInteger(value) ? `${sign}${digits}.0` : `${sign}${digits}`;
+        default:
+            return `${sign}${digits}`;
+    }
+}
+
+/**
  * Get the CSS text-align for a cell type.
  */
 export function getTypeAlignment(type: CellDataType): 'left' | 'right' | 'center' {
@@ -370,6 +398,21 @@ function toDisplayString(value: unknown): string {
     if (value === null || value === undefined) return '';
     // Functions and symbols have no JSON form.
     return typeof value === 'object' ? JSON.stringify(value) : '';
+}
+
+/**
+ * A number written out without an exponent. String() gives 1e-7 and 1e+21,
+ * which no cell reads back as a number.
+ */
+function toPlainNumber(value: number): string {
+    const text = String(value);
+    const [, sign = '', lead = '', rest = '', exponent = ''] = /^(-?)(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(text) ?? [];
+    if (exponent === '') return text;
+    const digits = lead + rest;
+    const point = 1 + Number(exponent);
+    if (point <= 0) return `${sign}0.${'0'.repeat(-point)}${digits}`;
+    if (point >= digits.length) return `${sign}${digits}${'0'.repeat(point - digits.length)}`;
+    return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`;
 }
 
 function parseCurrencyUSD(raw: string): number | null {

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A workbook too large to save now says so, and that the limit is 50 MB. It used to say Slate could only read and write .slate files.
+- Opening a cell to edit it and pressing Enter no longer changes its type. A $12.50 came back as a plain 12.5, 50% as 0.5, TRUE as 1 and 2.0 as 2.
 
 ## [2.1.0] - 2026-11-17
 
