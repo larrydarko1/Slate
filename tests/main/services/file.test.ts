@@ -31,6 +31,12 @@ vi.mock('fs/promises', () => ({
     },
 }));
 
+// The real parser, inline: the worker thread itself is covered by csvWorker.test.ts.
+const readCsvInWorker = vi.fn<typeof import('@/main/lib/csvWorker').readCsvInWorker>();
+vi.mock('@/main/lib/csvWorker', () => ({
+    readCsvInWorker: (...a: Parameters<typeof readCsvInWorker>): unknown => readCsvInWorker(...a),
+}));
+
 const writeFileSync = vi.fn();
 const renameSync = vi.fn();
 const unlinkSync = vi.fn();
@@ -45,6 +51,7 @@ const fsMock = {
 
 vi.mock('fs', () => ({ ...fsMock, default: fsMock }));
 
+const { readCsv } = await import('@/main/lib/csv');
 const { register } = await import('@/main/services/file');
 const electron = await import('electron');
 
@@ -330,6 +337,13 @@ describe('file service', () => {
             });
         });
 
+        it('reports a worker that failed as a code', async () => {
+            readFile.mockResolvedValue(Buffer.from('a,b\n'));
+            readCsvInWorker.mockRejectedValue(new Error('The CSV worker exited with code 1 before replying'));
+            await expect(call('file:importCsv')).resolves.toEqual({ success: false, error: 'UNKNOWN' });
+            expect(warn).toHaveBeenCalled();
+        });
+
         it('reports a read failure as a code, keeping the path out of the reply', async () => {
             readFile.mockRejectedValue(
                 Object.assign(new Error("ENOENT: no such file, open '/tmp/a.slate'"), { code: 'ENOENT' }),
@@ -352,6 +366,8 @@ describe('file service', () => {
         beforeEach(() => {
             showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/tmp/Sales Q1.csv'] });
             stat.mockResolvedValue({ size: 100 });
+            readCsvInWorker.mockReset();
+            readCsvInWorker.mockImplementation((bytes) => Promise.resolve(readCsv(bytes)));
         });
 
         it('answers with the rows, named after the file without its extension', async () => {
@@ -390,6 +406,13 @@ describe('file service', () => {
         it('passes on what the parser refused', async () => {
             readFile.mockResolvedValue(Buffer.from('"never closed\n'));
             await expect(call('file:importCsv')).resolves.toEqual({ success: false, error: 'MALFORMED' });
+        });
+
+        it('reports a worker that failed as a code', async () => {
+            readFile.mockResolvedValue(Buffer.from('a,b\n'));
+            readCsvInWorker.mockRejectedValue(new Error('The CSV worker exited with code 1 before replying'));
+            await expect(call('file:importCsv')).resolves.toEqual({ success: false, error: 'UNKNOWN' });
+            expect(warn).toHaveBeenCalled();
         });
 
         it('reports a read failure as a code, keeping the path out of the reply', async () => {

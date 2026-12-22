@@ -11,7 +11,7 @@ import path from 'path';
 
 import { type BrowserWindow, dialog } from 'electron';
 
-import { readCsv } from '@/main/lib/csv';
+import { readCsvInWorker } from '@/main/lib/csvWorker';
 import { ipcFailure } from '@/main/lib/errors';
 import type { IpcMain } from '@/main/lib/ipc';
 import { log } from '@/main/lib/logger';
@@ -153,7 +153,7 @@ export function register(ipc: IpcMain, getWindows: () => BrowserWindow[]): void 
             if (picked.canceled || filePath === undefined) return { success: true, imported: null };
 
             if ((await fs.stat(filePath)).size > MAX_IMPORT_BYTES) return { success: false, error: 'TOO_LARGE' };
-            const parsed = readCsv(await fs.readFile(filePath));
+            const parsed = await readCsvInWorker(await fs.readFile(filePath));
             if (!parsed.success) return parsed;
 
             const name = path.basename(filePath, path.extname(filePath));

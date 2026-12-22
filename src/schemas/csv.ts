@@ -14,15 +14,18 @@ import type { IpcErrorCode } from '@/schemas/errors';
 /** The file's rows as text, every cell as written, and its name without the extension. */
 type ImportedCsv = { name: string; rows: string[][] };
 
-/**
- * TOO_LARGE: past a limit below. MALFORMED: a quoted field is never closed, so
- * the rest of the file would land in one cell. EMPTY: no rows at all.
- */
-export type CsvImportErrorCode = IpcErrorCode | 'TOO_LARGE' | 'MALFORMED' | 'EMPTY';
+export type CsvImportErrorCode = IpcErrorCode | (typeof CSV_PARSE_ERRORS)[number];
 
 /** `imported` is null when the user closed the dialog without picking a file. */
 export type CsvImportResult =
     { success: true; imported: ImportedCsv | null } | { success: false; error: CsvImportErrorCode };
+
+/**
+ * What the parser refuses. TOO_LARGE: past a limit below. MALFORMED: a quoted
+ * field is never closed, so the rest of the file would land in one cell.
+ * EMPTY: no rows at all.
+ */
+export const CSV_PARSE_ERRORS = ['TOO_LARGE', 'MALFORMED', 'EMPTY'] as const;
 
 /** Kept under the .slate write cap: 250,000 cells save to about 27 MB. */
 export const MAX_IMPORT_CELLS = 250_000;

@@ -16,9 +16,10 @@ import { isUtf8 } from 'buffer';
 
 import Papa from 'papaparse';
 
-import { type CsvImportErrorCode, MAX_IMPORT_CELLS } from '@/schemas/csv';
+import { type CSV_PARSE_ERRORS, MAX_IMPORT_CELLS } from '@/schemas/csv';
 
-type ParsedCsv = { success: true; rows: string[][] } | { success: false; error: CsvImportErrorCode };
+export type ParsedCsv =
+    { success: true; rows: string[][] } | { success: false; error: (typeof CSV_PARSE_ERRORS)[number] };
 
 const DELIMITER_SAMPLE_ROWS = 100;
 
