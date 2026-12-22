@@ -30,10 +30,8 @@ export type ElectronAPI = {
     readFile: (filePath: string) => Promise<FileReadResult>;
     /** Opens a file dialog in main and answers with the picked CSV's rows. */
     importCsv: () => Promise<CsvImportResult>;
-    /** Reads a CSV the renderer already has a path for, from the Open dialog, the OS or a drop. */
+    /** Reads a CSV the renderer already has a path for, from the Open dialog or the OS. */
     readCsv: (filePath: string) => Promise<CsvReadResult>;
-    /** Where a dropped file is on disk, or '' for a File made in the page rather than dropped. */
-    pathForFile: (file: File) => string;
 
     /** Subscribes to files the OS opened with Slate. Returns its own unsubscribe. */
     onOpenFile: (callback: (filePath: string) => void) => () => void;

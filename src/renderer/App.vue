@@ -7,7 +7,6 @@ import FormatBar from '@/renderer/components/FormatBar.vue';
 import FormulaBar from '@/renderer/components/FormulaBar.vue';
 import NotificationCenter from '@/renderer/components/NotificationCenter.vue';
 import Toolbar from '@/renderer/components/Toolbar.vue';
-import { useFileDrop } from '@/renderer/composables/ui/useFileDrop';
 import { useSpreadsheet, SPREADSHEET_KEY } from '@/renderer/composables/useSpreadsheet';
 
 // The inputs the browser keeps a typing history for; a checkbox or colour well has none
@@ -83,7 +82,6 @@ function isTextField(target: EventTarget | null): boolean {
 }
 
 provide(SPREADSHEET_KEY, ss);
-useFileDrop(ss);
 
 onMounted((): void => {
     // A blank canvas with nothing on it gives the user nowhere to start.

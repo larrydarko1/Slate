@@ -11,13 +11,11 @@ const invoke = vi.fn().mockResolvedValue(undefined);
 const send = vi.fn();
 const on = vi.fn<(channel: string, listener: OpenFileListener) => void>();
 const removeListener = vi.fn<(channel: string, listener: OpenFileListener) => void>();
-const getPathForFile = vi.fn<(file: File) => string>().mockReturnValue('/tmp/dropped.csv');
 
 // The factory runs when the preload is imported below, after these are initialised.
 vi.mock('electron', () => ({
     contextBridge: { exposeInMainWorld },
     ipcRenderer: { invoke, send, on, removeListener },
-    webUtils: { getPathForFile },
 }));
 
 /**
@@ -54,7 +52,6 @@ describe('preload bridge', () => {
                 'log',
                 'onOpenFile',
                 'openExternal',
-                'pathForFile',
                 'readCsv',
                 'readFile',
                 'showConfirmDialog',
@@ -104,14 +101,6 @@ describe('preload bridge', () => {
             invoke.mockClear();
             callBridge(api);
             expect(invoke).toHaveBeenCalledWith(channel, ...args);
-        });
-    });
-
-    describe('pathForFile', () => {
-        it("reads a dropped file's path through webUtils", () => {
-            const file = new File(['a,b'], 'dropped.csv');
-            expect(api.pathForFile(file)).toBe('/tmp/dropped.csv');
-            expect(getPathForFile).toHaveBeenCalledWith(file);
         });
     });
 

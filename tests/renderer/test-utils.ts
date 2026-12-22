@@ -17,7 +17,6 @@ export function stubElectronApi(overrides: Partial<ElectronAPI> = {}): ElectronA
         readFile: vi.fn().mockResolvedValue({ success: true, content: '{}' }),
         importCsv: vi.fn().mockResolvedValue({ success: true, imported: null }),
         readCsv: vi.fn().mockResolvedValue({ success: false, error: 'NOT_FOUND' }),
-        pathForFile: vi.fn().mockReturnValue(''),
         onOpenFile: vi.fn().mockReturnValue(() => {}),
         openExternal: vi.fn().mockResolvedValue({ success: true }),
         locale: '',

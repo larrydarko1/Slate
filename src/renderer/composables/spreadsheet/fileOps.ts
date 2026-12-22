@@ -1,7 +1,7 @@
 /**
  * createFileOps — file operations, serialization, deserialization, and migration.
  * Owns: save, saveAs, open (a .slate, or a CSV as a new document), loadFileFromPath, newFile,
- * importCsv, importCsvFromPath, serialize/deserialize,
+ * importCsv, serialize/deserialize,
  * and what the user is told when one of them fails.
  * Does NOT own: reactive state (state.ts), recalculation (formulaEngine.ts), the
  * file format and its migrations (documentSchema.ts), building the imported table (tables.ts).
@@ -31,7 +31,6 @@ export type SpreadsheetFileOps = {
     loadFileFromPath: (filePath: string) => Promise<boolean>;
     newFile: () => void;
     importCsv: () => Promise<boolean>;
-    importCsvFromPath: (filePath: string) => Promise<boolean>;
 };
 
 type FileOpsDeps = {
@@ -218,18 +217,6 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
         return true;
     }
 
-    /** Adds the CSV at `filePath` to the current canvas, the way Import CSV does. */
-    async function importCsvFromPath(filePath: string): Promise<boolean> {
-        const result = await window.electronAPI?.readCsv(filePath);
-        if (result === undefined) return false;
-        if (!result.success) {
-            notify.error(csvFailureMessage('imported', result.error));
-            return false;
-        }
-        deps.addImportedTable(result.imported);
-        return true;
-    }
-
     // A CSV opens the way Numbers and Excel open one: as a new, unsaved document,
     // so a save writes a .slate and never overwrites the CSV with JSON
     async function openCsv(filePath: string): Promise<boolean> {
@@ -247,7 +234,7 @@ export function createFileOps(state: SpreadsheetCoreState, deps: FileOpsDeps): S
         return true;
     }
 
-    return { saveFile, saveAsFile, openFile, loadFileFromPath, newFile, importCsv, importCsvFromPath };
+    return { saveFile, saveAsFile, openFile, loadFileFromPath, newFile, importCsv };
 }
 
 /** The path the user picked in the save dialog, or null when they cancelled it. */

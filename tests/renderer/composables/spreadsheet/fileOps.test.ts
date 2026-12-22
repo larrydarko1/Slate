@@ -540,24 +540,6 @@ describe('fileOps', () => {
             expect(FileWriteArgsSchema.safeParse({ filePath: '/tmp/book.slate', content }).success).toBe(true);
         });
 
-        it('adds a CSV named by path to the canvas, keeping what is there', async () => {
-            const api = stubApi({ readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }) });
-            ss.addTable();
-            await ss.saveFile();
-            expect(await ss.importCsvFromPath('/data/jobs.csv')).toBe(true);
-            expect(api.readCsv).toHaveBeenCalledWith('/data/jobs.csv');
-            expect(ss.tables.value).toHaveLength(2);
-            expect(ss.currentFilePath.value).toBe('/tmp/book.slate');
-            expect(ss.isDirty.value).toBe(true);
-        });
-
-        it('says why a CSV named by path was not imported', async () => {
-            stubApi({ readCsv: vi.fn().mockResolvedValue({ success: false, error: 'EMPTY' }) });
-            expect(await ss.importCsvFromPath('/data/empty.csv')).toBe(false);
-            expect(notifyError).toHaveBeenCalledWith('The file could not be imported. The file is empty.');
-            expect(ss.tables.value).toHaveLength(0);
-        });
-
         it('needs the desktop app', async () => {
             expect(await ss.importCsv()).toBe(false);
             expect(notifyError).toHaveBeenCalledWith('Opening and saving files needs the desktop app.');
