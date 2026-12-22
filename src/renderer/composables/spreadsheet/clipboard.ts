@@ -1,7 +1,7 @@
 /**
  * createClipboard — copy, cut, paste, and fill operations.
  * Owns: internal clipboard buffer, copyCells, cutCells, pasteCells, fillCells, moveCells.
- * Does NOT own: cell access (useCells.ts), formula shifting (useFormulaEngine.ts).
+ * Does NOT own: cell access (cells.ts), formula shifting (formulaEngine.ts).
  */
 import { isNumericType, type CellDataType } from '@/renderer/composables/spreadsheet/engine/cellTypes';
 import type { SpreadsheetFormulaEngine } from '@/renderer/composables/spreadsheet/formulaEngine';

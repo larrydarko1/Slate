@@ -1,7 +1,7 @@
 /**
  * createTableSort — column sorting for tables.
  * Owns: sortColumn, getSortValue, compareValues.
- * Does NOT own: CRUD (useTables.ts), reordering (useTableReorder.ts).
+ * Does NOT own: CRUD (tables.ts), reordering (tableReorder.ts).
  */
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { Cell, CellValue, MergedRegion } from '@/renderer/types/spreadsheet';

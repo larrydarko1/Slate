@@ -2,7 +2,7 @@
  * createFileOps — file operations, serialization, deserialization, and migration.
  * Owns: save, saveAs, open, loadFileFromPath, newFile, serialize/deserialize, and
  * what the user is told when one of them fails.
- * Does NOT own: reactive state (state.ts), recalculation (useFormulaEngine.ts), the
+ * Does NOT own: reactive state (state.ts), recalculation (formulaEngine.ts), the
  * file format and its migrations (documentSchema.ts).
  */
 import { nextTick } from 'vue';

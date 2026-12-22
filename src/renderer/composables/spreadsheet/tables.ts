@@ -1,7 +1,7 @@
 /**
  * createTables — table CRUD, row/column operations, and bulk selection operations.
  * Owns: addTable, removeTable, renameTable, moveTable, row/col add/delete/insert, bulk delete.
- * Does NOT own: reordering (useTableReorder.ts), sorting (useTableSort.ts), cell access (useCells.ts).
+ * Does NOT own: reordering (tableReorder.ts), sorting (tableSort.ts), cell access (cells.ts).
  */
 import type { SpreadsheetFormulaEngine } from '@/renderer/composables/spreadsheet/formulaEngine';
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';

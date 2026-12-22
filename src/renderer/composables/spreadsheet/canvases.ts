@@ -1,7 +1,7 @@
 /**
  * createCanvases — canvas CRUD, zoom controls, and tab reordering.
  * Owns: addCanvas, removeCanvas, renameCanvas, switchCanvas, zoom, show all, reorder.
- * Does NOT own: reactive state (state.ts), recalculation (useFormulaEngine.ts), the
+ * Does NOT own: reactive state (state.ts), recalculation (formulaEngine.ts), the
  * fit arithmetic (viewFit.ts), measuring what is on the canvas (CanvasWorkspace.vue).
  */
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';

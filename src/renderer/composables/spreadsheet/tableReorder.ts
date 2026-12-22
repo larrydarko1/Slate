@@ -1,7 +1,7 @@
 /**
  * createTableReorder — row and column reorder operations.
  * Owns: reorderRow, reorderRows, reorderColumn, reorderColumns.
- * Does NOT own: CRUD (useTables.ts), sorting (useTableSort.ts).
+ * Does NOT own: CRUD (tables.ts), sorting (tableSort.ts).
  */
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';

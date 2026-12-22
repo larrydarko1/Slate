@@ -1,7 +1,7 @@
 /**
  * createEditing — editing lifecycle, commit, cancel, and active cell clearing.
  * Owns: startEditing, commitEdit, cancelEdit, clearActiveCell.
- * Does NOT own: cell access/values (useCells.ts), selection (useSelection.ts).
+ * Does NOT own: cell access/values (cells.ts), selection (selection.ts).
  */
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';

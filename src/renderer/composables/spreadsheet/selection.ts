@@ -1,7 +1,7 @@
 /**
  * createSelection — cell, row, column, and range selection with keyboard navigation.
  * Owns: selectCell, selectRow/Col, extend selection, moveSelection.
- * Does NOT own: editing (useEditing.ts), helpers (helpers.ts).
+ * Does NOT own: editing (editing.ts), helpers (helpers.ts).
  */
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';

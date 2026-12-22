@@ -2,7 +2,7 @@
  * createCharts — chart CRUD, data selection (Apple Numbers–style), and reference resolution.
  * Owns: addChart, removeChart, moveChart, resizeChart, updateChart, selectChart,
  * chart data selection mode, ref building/resolving/highlighting.
- * Does NOT own: cell access (useCells.ts), formula engine (useFormulaEngine.ts).
+ * Does NOT own: cell access (cells.ts), formula engine (formulaEngine.ts).
  */
 import { formatCellDisplay } from '@/renderer/composables/spreadsheet/engine/cellTypes';
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';

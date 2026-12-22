@@ -1,7 +1,7 @@
 /**
  * useChartData — reactive Chart.js data and options for a single chart.
  * Owns: chartData computed, chartOptions computed, theme tracking, toChartNumber.
- * Does NOT own: chart CRUD (useCharts.ts), drag/resize (useDragResize.ts).
+ * Does NOT own: chart CRUD (spreadsheet/charts.ts), drag/resize (useDragResize.ts).
  */
 
 import type { ChartData, ChartOptions, TooltipItem, ChartTypeRegistry } from 'chart.js';

@@ -2,7 +2,7 @@
  * createFormulaEngine — formula recalculation, plus the reference rewriting
  * from references.ts, behind one object.
  * Owns: recalculate() and batching it.
- * Does NOT own: reference rewriting (references.ts), formula editing mode (useFormulas.ts), cell access (useCells.ts).
+ * Does NOT own: reference rewriting (references.ts), formula editing mode (formulas.ts), cell access (cells.ts).
  */
 import type { CellDataType } from '@/renderer/composables/spreadsheet/engine/cellTypes';
 import type { FormulaContext } from '@/renderer/composables/spreadsheet/engine/formula';

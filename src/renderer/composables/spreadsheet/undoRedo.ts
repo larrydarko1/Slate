@@ -1,7 +1,7 @@
 /**
  * createUndoRedo — undo/redo stack management with auto-nesting and batch support.
  * Owns: undo/redo stacks, snapshot/restore, canUndo/canRedo updates.
- * Does NOT own: reactive state (state.ts), recalculation (useFormulaEngine.ts).
+ * Does NOT own: reactive state (state.ts), recalculation (formulaEngine.ts).
  */
 import { parseCanvases } from '@/renderer/composables/spreadsheet/documentSchema';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
