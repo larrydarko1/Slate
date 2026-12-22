@@ -101,8 +101,7 @@ export function useRowColReorder(
         const sr = ss.findNormalizedSelection();
         const currentTable = table.value;
         const isMultiRowSelected =
-            sr !== null &&
-            sr.tableId === currentTable.id &&
+            sr?.tableId === currentTable.id &&
             sr.startCol === 0 &&
             sr.endCol === currentTable.columns.length - 1 &&
             sr.endRow > sr.startRow;
@@ -199,8 +198,7 @@ export function useRowColReorder(
         const sr = ss.findNormalizedSelection();
         const currentTable = table.value;
         const isMultiColSelected =
-            sr !== null &&
-            sr.tableId === currentTable.id &&
+            sr?.tableId === currentTable.id &&
             sr.startRow === 0 &&
             sr.endRow === currentTable.rows.length - 1 &&
             sr.endCol > sr.startCol;

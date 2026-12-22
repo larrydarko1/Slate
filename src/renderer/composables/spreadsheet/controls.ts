@@ -298,5 +298,5 @@ function findTypedWholeNumber(raw: string): number | null {
 
 /** A formula decides its own result, so a control showing one cannot be clicked. */
 function isEditableControl(cell: Cell | null, type: ControlType): cell is Cell {
-    return cell !== null && cell.cellType === type && cell.formula === undefined;
+    return cell?.cellType === type && cell.formula === undefined;
 }
