@@ -355,7 +355,7 @@ describe('file service', () => {
         });
 
         it('answers with the rows, named after the file without its extension', async () => {
-            readFile.mockResolvedValue('Region,Total\nNorth,10\n');
+            readFile.mockResolvedValue(Buffer.from('Region,Total\nNorth,10\n'));
             await expect(call('file:importCsv')).resolves.toEqual({
                 success: true,
                 imported: {
@@ -366,7 +366,7 @@ describe('file service', () => {
                     ],
                 },
             });
-            expect(readFile).toHaveBeenCalledWith('/tmp/Sales Q1.csv', 'utf8');
+            expect(readFile).toHaveBeenCalledWith('/tmp/Sales Q1.csv');
         });
 
         it('answers with nothing when the dialog is dismissed', async () => {
@@ -388,7 +388,7 @@ describe('file service', () => {
         });
 
         it('passes on what the parser refused', async () => {
-            readFile.mockResolvedValue('"never closed\n');
+            readFile.mockResolvedValue(Buffer.from('"never closed\n'));
             await expect(call('file:importCsv')).resolves.toEqual({ success: false, error: 'MALFORMED' });
         });
 

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Import CSV, in the toolbar. Pick a `.csv`, `.tsv` or `.txt` file and it becomes a new table on the current canvas, named after the file (with a number added if a table already has that name), its first row the header. Commas, semicolons and tabs are recognised, and a quoted field may hold any of them or a line break. Each field is read as if it had been typed, so numbers, dates and TRUE or FALSE get their types; a field starting with `=` stays text rather than becoming a formula. One undo removes the table. A file over 50 MB or 250,000 cells, an empty file, or one with a quoted field that is never closed is refused with the reason. Files are read as UTF-8.
+- Import CSV, in the toolbar. Pick a `.csv`, `.tsv` or `.txt` file and it becomes a new table on the current canvas, named after the file (with a number added if a table already has that name), its first row the header. Commas, semicolons and tabs are recognised, and a quoted field may hold any of them or a line break. Each field is read as if it had been typed, so numbers, dates and TRUE or FALSE get their types; a field starting with `=` stays text rather than becoming a formula. One undo removes the table. A file over 50 MB or 250,000 cells, an empty file, or one with a quoted field that is never closed is refused with the reason. A file saved as UTF-8 or UTF-16 is read as such, and any other file as Windows-1252, the encoding Excel on Windows uses, so accented letters, curly quotes and € come through.
 
 ### Changed
 

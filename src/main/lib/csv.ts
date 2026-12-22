@@ -1,12 +1,19 @@
 /**
- * csv — reads CSV text into rows, through Papa Parse.
+ * csv — reads a CSV file's bytes into rows, through Papa Parse.
  *
- * Papa Parse owns the format: quoted fields, line breaks inside quotes, a byte
- * order mark, and which separator the file uses (comma, semicolon, tab). This
- * module owns what Slate accepts: trailing blank lines are dropped, blank lines
- * between rows are kept, an unclosed quote is refused, and so is a file over
- * MAX_IMPORT_CELLS. Runs in main so the renderer only ever receives rows.
+ * The text encoding is read from a byte order mark (UTF-8, UTF-16), else the
+ * file is UTF-8 if every byte sequence is valid UTF-8, else Windows-1252: what
+ * Excel on Windows writes when saving "CSV (Comma delimited)", and an encoding
+ * that decodes any byte, so no file is refused for its encoding.
+ *
+ * Papa Parse owns the format: quoted fields, line breaks inside quotes, and
+ * which separator the file uses (comma, semicolon, tab). This module owns what
+ * Slate accepts: trailing blank lines are dropped, blank lines between rows are
+ * kept, an unclosed quote is refused, and so is a file over MAX_IMPORT_CELLS.
+ * Runs in main so the renderer only ever receives rows.
  */
+import { isUtf8 } from 'buffer';
+
 import Papa from 'papaparse';
 
 import { type CsvImportErrorCode, MAX_IMPORT_CELLS } from '@/schemas/csv';
@@ -15,7 +22,19 @@ type ParsedCsv = { success: true; rows: string[][] } | { success: false; error: 
 
 const DELIMITER_SAMPLE_ROWS = 100;
 
-export function parseCsv(text: string): ParsedCsv {
+export function readCsv(bytes: Uint8Array): ParsedCsv {
+    return parseCsv(new TextDecoder(detectEncoding(bytes)).decode(bytes));
+}
+
+// TextDecoder drops the byte order mark it was picked by.
+function detectEncoding(bytes: Uint8Array): string {
+    if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return 'utf-8';
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return 'utf-16le';
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) return 'utf-16be';
+    return isUtf8(bytes) ? 'utf-8' : 'windows-1252';
+}
+
+function parseCsv(text: string): ParsedCsv {
     const result = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text), skipEmptyLines: false });
     if (result.errors.some((error) => error.code === 'MissingQuotes')) return { success: false, error: 'MALFORMED' };
 
