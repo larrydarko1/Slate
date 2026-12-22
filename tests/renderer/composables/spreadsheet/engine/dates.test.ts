@@ -94,12 +94,81 @@ describe('parseDate', () => {
         expect(parseDate('2026. 03. 04.', 'YMD')).toBe(march4);
     });
 
-    it.each(['31/02/2026', '13/13/2026', '0/1/2026', '1/2/26', '2026-03', '12.5', 'March 4', '2026-03-2026'])(
+    it.each([
+        ['04/03/26', 'DMY', dateToSerial(2026, 3, 4)],
+        ['03/04/26', 'MDY', dateToSerial(2026, 3, 4)],
+        ['1.2.29', 'DMY', dateToSerial(2029, 2, 1)],
+        ['1.2.30', 'DMY', dateToSerial(1930, 2, 1)],
+        ['31/12/99', 'DMY', dateToSerial(1999, 12, 31)],
+    ] as const)("reads %s in %s with Excel's century for a two-digit year", (text, order, serial) => {
+        expect(parseDate(text, order)).toBe(serial);
+    });
+
+    it.each(['2026年3月4日', '2026年03月04日', '2026 年 3 月 4 日', '2026년 3월 4일'])(
+        'reads %s, labelled year, month and day, whatever the order',
+        (text) => {
+            expect(parseDate(text, 'MDY')).toBe(march4);
+        },
+    );
+
+    it.each(['4 March 2026', '4 Mar 2026', '04-Mar-26', 'March 4, 2026', 'Mar 4 2026', 'MARCH 4, 2026', 'mar 4 2026'])(
+        'reads %s, its month named in English, in any order',
+        (text) => {
+            expect(parseDate(text, 'DMY')).toBe(march4);
+            expect(parseDate(text, 'MDY')).toBe(march4);
+        },
+    );
+
+    it.each(['31/02/2026', '13/13/2026', '0/1/2026', '1/2/3', '26/3/4', '2026-03', '12.5', 'March 4', '2026-03-2026'])(
         'rejects %s',
         (text) => {
             expect(parseDate(text, 'DMY')).toBeNull();
         },
     );
+
+    it.each(['Mar 2026', 'Room 4 2026', '32 March 2026', '31 February 2026', '2026年13月4日', '4 March 2026 noon'])(
+        'rejects %s, a written date that is missing a part or does not exist',
+        (text) => {
+            expect(parseDate(text, 'DMY')).toBeNull();
+        },
+    );
+});
+
+describe('month names in the system language', () => {
+    const march4 = dateToSerial(2026, 3, 4);
+
+    afterEach(() => {
+        setDateLocale('');
+    });
+
+    it.each([
+        ['it-IT', '4 marzo 2026'],
+        ['de-DE', '4. März 2026'],
+        ['es-ES', '4 de marzo de 2026'],
+        ['fr-FR', '4 mars 2026'],
+        ['ru-RU', '4 марта 2026'],
+        ['ru-RU', '4 март 2026'],
+    ])('reads, set to %s, %s', (locale, text) => {
+        setDateLocale(locale);
+        expect(parseDate(text)).toBe(march4);
+    });
+
+    it('reads a short month name with its dot, as French writes février', () => {
+        setDateLocale('fr-FR');
+        expect(parseDate('4 févr. 2026')).toBe(dateToSerial(2026, 2, 4));
+    });
+
+    it('reads English the British way too', () => {
+        setDateLocale('it-IT');
+        expect(parseDate('4 Sept 2026')).toBe(dateToSerial(2026, 9, 4));
+        expect(parseDate('4 Sep 2026')).toBe(dateToSerial(2026, 9, 4));
+    });
+
+    it("forgets a language's month names once the region changes", () => {
+        setDateLocale('it-IT');
+        setDateLocale('de-DE');
+        expect(parseDate('4 marzo 2026')).toBeNull();
+    });
 });
 
 describe('formatDate', () => {
