@@ -16,6 +16,10 @@ type PlainNumber = { value: number; isWhole: boolean };
 // Matched once marks are written the US way: 1,234 and 1,234.5
 const WHOLE = /^-?(?:\d{1,3}(?:,\d{3})+|\d+)$/;
 const DECIMAL = /^-?(?:\d{1,3}(?:,\d{3})+|\d+)?\.\d+$/;
+// India groups the last three digits, then twos: 1,23,456. No other number is
+// written that way, so it is read wherever a comma groups thousands
+const LAKH_WHOLE = /^-?\d{1,2}(?:,\d{2})+,\d{3}$/;
+const LAKH_DECIMAL = /^-?\d{1,2}(?:,\d{2})+,\d{3}\.\d+$/;
 // French groups with a narrow no-break space and Swiss with a typographic apostrophe,
 // neither on a keyboard, so the marks that look the same stand in for them
 const SPACES = [' ', '\u00a0', '\u202f'];
@@ -45,21 +49,29 @@ export function systemNumberLocale(): string | undefined {
  * Reads a typed number with the system's marks, 1,234.5 in the US and 1.234,5
  * in Italy, or with `decimalMark` when the text came from a file that says how
  * it writes them. Null if `text` is not a number: a mark the convention does
- * not use, or thousands not grouped in threes.
+ * not use, or thousands not grouped in threes, or in India's twos after the
+ * first three where a comma groups them.
  */
 export function parsePlainNumber(text: string, decimalMark?: DecimalMark): PlainNumber | null {
     const marks = decimalMark === undefined ? systemMarks : FILE_MARKS[decimalMark];
     let usStyle = '';
+    let groupedByComma = true;
     // Stops at the first character no number has, so a long text is not walked to its end
     for (const char of text) {
-        if (char === marks.decimal) usStyle += '.';
-        else if (marks.groups.has(char)) usStyle += ',';
-        else if ((char >= '0' && char <= '9') || char === '-') usStyle += char;
-        else return null;
+        if (char === marks.decimal) {
+            usStyle += '.';
+        } else if (marks.groups.has(char)) {
+            usStyle += ',';
+            groupedByComma &&= char === ',';
+        } else if ((char >= '0' && char <= '9') || char === '-') {
+            usStyle += char;
+        } else {
+            return null;
+        }
     }
     const value = Number(usStyle.replaceAll(',', ''));
-    if (WHOLE.test(usStyle)) return { value, isWhole: true };
-    if (DECIMAL.test(usStyle)) return { value, isWhole: false };
+    if (WHOLE.test(usStyle) || (groupedByComma && LAKH_WHOLE.test(usStyle))) return { value, isWhole: true };
+    if (DECIMAL.test(usStyle) || (groupedByComma && LAKH_DECIMAL.test(usStyle))) return { value, isWhole: false };
     return null;
 }
 

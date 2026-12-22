@@ -26,6 +26,10 @@ describe('parsePlainNumber', () => {
         ['fr-FR', '1\u202f234,5', 1234.5, false],
         ['de-CH', "1'234.5", 1234.5, false],
         ['de-CH', '1\u2019234.5', 1234.5, false],
+        ['en-IN', '1,23,456', 123_456, true],
+        ['en-IN', '-12,34,567.25', -1_234_567.25, false],
+        ['en-US', '1,23,456', 123_456, true],
+        ['en-GB', '1,00,00,000', 10_000_000, true],
     ] as const)('reads %s %s as %d', (locale, text, value, isWhole) => {
         setNumberLocale(locale);
         expect(parsePlainNumber(text)).toEqual({ value, isWhole });
@@ -41,6 +45,10 @@ describe('parsePlainNumber', () => {
         ['en-US', '1.2.3', 'two decimal points'],
         ['en-US', '1 234', 'a space where the locale groups with a comma'],
         ['en-US', '1e5', 'an exponent'],
+        ['en-IN', '1,23,45', 'twos with no group of three at the end'],
+        ['en-IN', '123,45,678', 'three digits before a group of two'],
+        ['it-IT', '1.23.456', "India's grouping where a point groups thousands"],
+        ['fr-FR', '1 23 456', "India's grouping where a space groups thousands"],
         ['en-US', '', 'nothing'],
         ['en-US', '-', 'a sign alone'],
     ] as const)('refuses %s %s: %s', (locale, text, _reason) => {
@@ -55,6 +63,13 @@ describe('parsePlainNumber', () => {
         setNumberLocale('it-IT');
         expect(parsePlainNumber('1,234.5', '.')).toEqual({ value: 1234.5, isWhole: false });
         expect(parsePlainNumber('1.5', ',')).toBeNull();
+    });
+
+    it("reads India's grouping in a comma-separated file, and not in a semicolon one", () => {
+        setNumberLocale('it-IT');
+        expect(parsePlainNumber('1,23,456.5', '.')).toEqual({ value: 123_456.5, isWhole: false });
+        expect(parsePlainNumber('1 23 456', '.')).toBeNull();
+        expect(parsePlainNumber('1.23.456', ',')).toBeNull();
     });
 
     it('reads a file grouped with spaces, as one saved in France is', () => {

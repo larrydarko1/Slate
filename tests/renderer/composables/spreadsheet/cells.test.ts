@@ -231,6 +231,13 @@ describe('cells', () => {
             expect(ss.findCell(id, 0, 0)).toMatchObject({ value: dateToSerial(2026, 3, 4), cellType: 'date' });
         });
 
+        it("reads a number grouped India's way out of text retyped as an integer", () => {
+            ss.setCellValue(id, 0, 0, '1,23,456');
+            ss.setCellType(id, 0, 0, 'text');
+            ss.setCellType(id, 0, 0, 'integer');
+            expect(ss.findCell(id, 0, 0)).toMatchObject({ value: 123_456, cellType: 'integer' });
+        });
+
         it('leaves text with no number in it as text when given a numeric type', () => {
             ss.setCellValue(id, 0, 0, 'Due');
             ss.setCellType(id, 0, 0, 'date');
