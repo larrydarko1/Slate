@@ -8,7 +8,7 @@ import CellDisplay from '@/renderer/components/table/CellDisplay.vue';
 import CellSettingsPanel from '@/renderer/components/table/CellSettingsPanel.vue';
 import NoteEditor from '@/renderer/components/table/NoteEditor.vue';
 import NotePopup from '@/renderer/components/table/NotePopup.vue';
-import { useCellMove } from '@/renderer/composables/table/useCellMove';
+import { useCellPointer } from '@/renderer/composables/table/useCellPointer';
 import { useFillHandle } from '@/renderer/composables/table/useFillHandle';
 import { useRowColReorder } from '@/renderer/composables/table/useRowColReorder';
 import { useTableCellRendering } from '@/renderer/composables/table/useTableCellRendering';
@@ -82,6 +82,13 @@ const { onColumnContextMenu, onRowContextMenu, onCellContextMenu } = useTableCon
     openNoteEditor,
 );
 
+const { moveState, isCellLifted, isCellInMovePreview, onCellMouseDown, onCellMouseOver } = useCellPointer(
+    tableRef,
+    ss,
+    tableEl,
+    resetDragFlags,
+);
+
 const { onKeyDown, focusCellEditor } = useTableKeyboard(tableRef, ss, cellInputRef);
 
 const tableStyle = computed((): { left: string; top: string; zIndex: number } => ({
@@ -89,23 +96,6 @@ const tableStyle = computed((): { left: string; top: string; zIndex: number } =>
     top: `${props.table.y}px`,
     zIndex: props.table.zIndex,
 }));
-
-let isDragging = false;
-
-const { moveState, pressSelection, hoverCell, isCellLifted, isCellInMovePreview } = useCellMove(
-    tableRef,
-    ss,
-    startSelectionDrag,
-);
-let isChartDragging = false;
-let chartDragStart: { ci: number; ri: number } | null = null;
-
-/** A plain press: select the cell and start extending the selection as the pointer moves. */
-function startSelectionDrag(ci: number, ri: number): void {
-    ss.selectCell(props.table.id, ci, ri);
-    isDragging = true;
-    document.addEventListener('mouseup', onSelectionMouseUp);
-}
 
 function startNameEdit(): void {
     localName.value = props.table.name;
@@ -121,54 +111,6 @@ function commitName(): void {
 function cancelNameEdit(): void {
     editingName.value = false;
     localName.value = props.table.name;
-}
-
-function onCellMouseDown(ci: number, ri: number, e: MouseEvent): void {
-    if (ss.chartSelectionActive.value) {
-        e.preventDefault();
-        e.stopPropagation();
-        isChartDragging = true;
-        chartDragStart = { ci, ri };
-        ss.handleChartCellSelection(props.table.id, ci, ri, ci, ri, false);
-        document.addEventListener('mouseup', onChartDragEnd);
-        return;
-    }
-
-    if (ss.formulaMode.value && ss.isEditing.value) {
-        e.preventDefault();
-        e.stopPropagation();
-        ss.insertCellReference(props.table.id, ci, ri);
-        return;
-    }
-
-    if (e.shiftKey) ss.extendSelection(props.table.id, ci, ri);
-    else if (!pressSelection(ci, ri)) startSelectionDrag(ci, ri);
-    void nextTick((): void => tableEl.value?.focus());
-}
-
-function onCellMouseOver(ci: number, ri: number): void {
-    if (isChartDragging && chartDragStart !== null) {
-        const startCol = Math.min(chartDragStart.ci, ci);
-        const startRow = Math.min(chartDragStart.ri, ri);
-        const endCol = Math.max(chartDragStart.ci, ci);
-        const endRow = Math.max(chartDragStart.ri, ri);
-        ss.handleChartCellSelection(props.table.id, startCol, startRow, endCol, endRow, true);
-        return;
-    }
-    if (hoverCell(ci, ri)) return;
-    if (isDragging) ss.extendSelection(props.table.id, ci, ri);
-}
-
-function onChartDragEnd(): void {
-    isChartDragging = false;
-    chartDragStart = null;
-    document.removeEventListener('mouseup', onChartDragEnd);
-}
-
-function onSelectionMouseUp(): void {
-    isDragging = false;
-    resetDragFlags();
-    document.removeEventListener('mouseup', onSelectionMouseUp);
 }
 
 function onCornerClick(): void {
