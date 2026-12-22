@@ -218,9 +218,12 @@ watch(
 
             <!-- Table grid -->
             <div class="table-grid-wrapper">
-                <table class="table-grid">
+                <!-- Only the rows on screen are drawn, so screen readers get each row's place from aria-rowindex -->
+                <table
+                    class="table-grid"
+                    :aria-rowcount="table.rows.length + 1">
                     <thead>
-                        <tr>
+                        <tr aria-rowindex="1">
                             <th
                                 class="corner-cell"
                                 :class="{ 'all-selected': ss.isEntireTableSelected(table.id) }"
@@ -256,13 +259,17 @@ watch(
                         <tr
                             v-if="topSpace > 0"
                             class="row-spacer"
+                            role="presentation"
                             :style="{ height: topSpace + 'px' }">
-                            <td :colspan="table.columns.length + 2"></td>
+                            <td
+                                role="presentation"
+                                :colspan="table.columns.length + 2"></td>
                         </tr>
                         <tr
                             v-for="{ row, ri } in windowRows"
                             :key="ri"
                             :data-row="ri"
+                            :aria-rowindex="ri + 2"
                             :class="rowReorderClass(ri)">
                             <!-- eslint-disable-next-line a11y/mouse-events-have-key-events -->
                             <td
@@ -339,13 +346,17 @@ watch(
                         <tr
                             v-if="bottomSpace > 0"
                             class="row-spacer"
+                            role="presentation"
                             :style="{ height: bottomSpace + 'px' }">
-                            <td :colspan="table.columns.length + 2"></td>
+                            <td
+                                role="presentation"
+                                :colspan="table.columns.length + 2"></td>
                         </tr>
-                        <!-- Add row drag handle -->
-                        <tr>
+                        <!-- Add row drag handle: a mouse control, and no row of the table -->
+                        <tr role="presentation">
                             <td
                                 class="add-row-cell"
+                                role="presentation"
                                 :colspan="table.columns.length + 2"
                                 title="Drag to add rows"
                                 @mousedown.stop.prevent="startAddRowDrag($event)">

@@ -559,5 +559,26 @@ describe('SpreadsheetTable', () => {
             expect(wrapper.findAll('.row-header')[0]!.text()).toBe('81');
             expect(wrapper.find('[data-row="80"] .cell').attributes('rowspan')).toBe('11');
         });
+
+        it('tells screen readers the whole table has a thousand rows and a header', () => {
+            expect(wrapper.find('table').attributes('aria-rowcount')).toBe('1001');
+            expect(wrapper.find('thead tr').attributes('aria-rowindex')).toBe('1');
+        });
+
+        it('numbers a drawn row by its place in the table, not on screen', async () => {
+            ss.canvasOffset.value = { x: 0, y: -2600 };
+            await wrapper.vm.$nextTick();
+            const firstDrawn = wrapper.find('[data-row]');
+            expect(firstDrawn.find('.row-header').text()).toBe('88');
+            expect(firstDrawn.attributes('aria-rowindex')).toBe('89');
+        });
+
+        it('keeps the spacers and the add-row handle out of the row count', async () => {
+            ss.canvasOffset.value = { x: 0, y: -2600 };
+            await wrapper.vm.$nextTick();
+            const notRows = wrapper.findAll('tbody tr:not([data-row])');
+            expect(notRows).toHaveLength(3);
+            for (const tr of notRows) expect(tr.attributes('role')).toBe('presentation');
+        });
     });
 });

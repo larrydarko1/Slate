@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Large tables stay quick. A table draws only the rows on screen, plus a few either side, so one of thousands of imported rows pans and zooms as smoothly as a small one.
+- Large tables stay quick. A table draws only the rows on screen, plus a few either side, so one of thousands of imported rows pans and zooms as smoothly as a small one. A screen reader still reads each row by its real number and the table's full row count, not by its place among the rows drawn.
 - Undo keeps fewer steps for a very large document. It still goes back up to 100 steps, but once those steps take more than 256 MB of memory the oldest are dropped, so editing a table of hundreds of thousands of cells cannot run Slate out of memory. The latest step is always kept.
 - Moving the active cell with the arrow keys, Tab or Enter past the top or bottom of the window pans the canvas to keep it in view.
 - The release schedule in the README says what happens when a quarter has nothing new: there is no release, rather than one with nothing in it.
