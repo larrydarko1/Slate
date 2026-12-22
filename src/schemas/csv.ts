@@ -12,7 +12,7 @@
 import type { IpcErrorCode } from '@/schemas/errors';
 
 /** The file's rows as text, every cell as written, and its name without the extension. */
-export type ImportedCsv = { name: string; rows: string[][] };
+type ImportedCsv = { name: string; rows: string[][] };
 
 /**
  * TOO_LARGE: past a limit below. MALFORMED: a quoted field is never closed, so
