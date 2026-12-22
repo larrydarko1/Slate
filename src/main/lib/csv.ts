@@ -11,9 +11,9 @@ import Papa from 'papaparse';
 
 import { type CsvImportErrorCode, MAX_IMPORT_CELLS } from '@/schemas/csv';
 
-const DELIMITER_SAMPLE_ROWS = 100;
-
 type ParsedCsv = { success: true; rows: string[][] } | { success: false; error: CsvImportErrorCode };
+
+const DELIMITER_SAMPLE_ROWS = 100;
 
 export function parseCsv(text: string): ParsedCsv {
     const result = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text), skipEmptyLines: false });
