@@ -1,6 +1,16 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { assert, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { defineComponent, nextTick, ref, shallowRef, type Ref, type ShallowRef } from 'vue';
+import {
+    defineComponent,
+    h,
+    nextTick,
+    ref,
+    shallowRef,
+    type ComponentPublicInstance,
+    type Ref,
+    type ShallowRef,
+    type VNodeChild,
+} from 'vue';
 
 import { useRowWindow } from '@/renderer/composables/table/useRowWindow';
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
@@ -10,6 +20,7 @@ import { rect } from '@test-utils';
 type Mounted = { api: ReturnType<typeof useRowWindow>; wrapper: VueWrapper };
 
 // Until a draw is measured: 56 px of title bar and column header, then 26 px rows
+const FALLBACK_ROWS_TOP = 56;
 const ROW_HEIGHT = 26;
 const ROW_COUNT = 1000;
 // jsdom's window
@@ -21,12 +32,21 @@ function mountWindow(
     ss: SpreadsheetState,
     tableEl: Readonly<ShallowRef<HTMLElement | null>> = shallowRef(null),
 ): Mounted {
+    return mountRendering(table, ss, tableEl, () => null);
+}
+
+function mountRendering(
+    table: Ref<SpreadsheetTable>,
+    ss: SpreadsheetState,
+    tableEl: Readonly<ShallowRef<HTMLElement | null>>,
+    render: (api: Mounted['api']) => VNodeChild,
+): Mounted {
     let api!: ReturnType<typeof useRowWindow>;
     const wrapper = mount(
         defineComponent({
             setup() {
                 api = useRowWindow(table, ss, tableEl);
-                return () => null;
+                return () => render(api);
             },
         }),
     );
@@ -49,6 +69,51 @@ function buildTableElement(rowsTop: number, pitch: number, rows: number, zoom: n
     }
     root.append(head, body);
     return root;
+}
+
+/**
+ * Mounts the window over rows it really draws, laid out the way a browser stacks
+ * them: under the head, then the top spacer, then each drawn row `heightOf(ri)` tall.
+ */
+function mountDrawn(table: Ref<SpreadsheetTable>, ss: SpreadsheetState, heightOf: (ri: number) => number): Mounted {
+    const tableEl = shallowRef<HTMLElement | null>(null);
+    return mountRendering(table, ss, tableEl, (api) =>
+        h('div', { ref: tableEl }, [
+            h('table', [
+                h('thead', { ref: (el) => placeHead(el) }),
+                h('tbody', [
+                    ...(api.topSpace.value > 0 ? [h('tr', { style: { height: `${api.topSpace.value}px` } })] : []),
+                    ...api.windowRows.value.map(({ ri }) =>
+                        h('tr', { 'key': ri, 'data-row': ri, 'ref': (el) => placeRow(el, heightOf) }),
+                    ),
+                ]),
+            ]),
+        ]),
+    );
+}
+
+function placeHead(el: Element | ComponentPublicInstance | null): void {
+    if (el instanceof HTMLElement) el.getBoundingClientRect = () => rect({ top: 0, bottom: FALLBACK_ROWS_TOP });
+}
+
+function placeRow(el: Element | ComponentPublicInstance | null, heightOf: (ri: number) => number): void {
+    if (!(el instanceof HTMLElement)) return;
+    el.getBoundingClientRect = () => {
+        let top = FALLBACK_ROWS_TOP;
+        for (
+            let above = el.previousElementSibling;
+            above instanceof HTMLElement;
+            above = above.previousElementSibling
+        ) {
+            top += drawnHeight(above, heightOf);
+        }
+        return rect({ top, bottom: top + drawnHeight(el, heightOf) });
+    };
+}
+
+function drawnHeight(tr: HTMLElement, heightOf: (ri: number) => number): number {
+    const ri = tr.dataset['row'];
+    return ri === undefined ? Number.parseFloat(tr.style.height) : heightOf(Number(ri));
 }
 
 function firstAndLast(api: Mounted['api']): [number, number] {
@@ -207,6 +272,17 @@ describe('useRowWindow', () => {
             // (768 / 2 - 60) / 25.5 puts the last visible row at 12
             expect(firstAndLast(mounted.api)).toStrictEqual([0, 22]);
             expect(mounted.api.bottomSpace.value).toBe(977 * 25.5);
+        });
+
+        it('measures the first rows drawn and no others, so a row of another height cannot rock the window', async () => {
+            // Drawn at the start, row 37 makes the average tall enough to end the window at 36, which drops it again
+            mounted = mountDrawn(table, ss, (ri) => (ri === 37 ? 50 : ROW_HEIGHT));
+            await nextTick();
+            expect(firstAndLast(mounted.api)).toStrictEqual([0, 36]);
+            ss.canvasOffset.value = { x: 0, y: -2600 };
+            await nextTick();
+            // 26 px rows measured at 37 rows and 50 px: (962 + 50) / 38 apart, so rows 95 to 124 are on screen
+            expect(firstAndLast(mounted.api)).toStrictEqual([85, 134]);
         });
 
         it('keeps its layout when the rows measure nothing', async () => {

@@ -2,7 +2,8 @@
  * useRowWindow — which of a table's rows are drawn. Only the rows on screen are,
  * plus a margin, so a table of tens of thousands of imported rows pans as
  * smoothly as a small one. Every row is the same height (cell text is one
- * truncated line), so the rows left out are stood in for by two spacers.
+ * truncated line of fixed height), so the rows left out are stood in for by two
+ * spacers, sized from the first rows drawn.
  *
  * Provides:
  *  - `windowRows`  — the rows to draw, each with its index in the table
@@ -46,6 +47,7 @@ export function useRowWindow(
     tableEl: Readonly<ShallowRef<HTMLElement | null>>,
 ): RowWindow {
     const layout = ref<RowLayout>(FALLBACK_LAYOUT);
+    let isMeasured = false;
     // The window, not the canvas: a superset of what can be seen that needs no measuring on every pan
     const viewHeight = ref(window.innerHeight);
 
@@ -65,7 +67,10 @@ export function useRowWindow(
     const topSpace = computed((): number => first.value * layout.value.rowHeight);
     const bottomSpace = computed((): number => (table.value.rows.length - 1 - last.value) * layout.value.rowHeight);
 
+    // Once only: a measurement moves the window, and measuring the new window again let a
+    // row of another height move it back, then forward, until the app froze
     function measureLayout(): void {
+        if (isMeasured) return;
         const root = tableEl.value;
         const head = root?.querySelector('thead');
         const rows = root?.querySelectorAll('tbody tr[data-row]') ?? [];
@@ -79,8 +84,8 @@ export function useRowWindow(
         // No layout engine (the tests' DOM) measures nothing: keep the last layout
         if (rowHeight <= 0) return;
         const rowsTop = (head.getBoundingClientRect().bottom - root.getBoundingClientRect().top) / zoom;
-        const measured = { rowsTop, rowHeight };
-        if (!isSameLayout(measured, layout.value)) layout.value = measured;
+        isMeasured = true;
+        layout.value = { rowsTop, rowHeight };
     }
 
     function revealRow(row: number | null): void {
@@ -152,11 +157,4 @@ function findRevealOffsetY(row: number, tableY: number, layout: RowLayout, view:
     if (rowTop < 0) return view.offsetY - rowTop;
     if (rowBottom > view.height) return view.offsetY - (rowBottom - view.height);
     return null;
-}
-
-function isSameLayout(measured: RowLayout, current: RowLayout): boolean {
-    // Rounding noise between measurements would otherwise re-render on every pan
-    return (
-        Math.abs(measured.rowsTop - current.rowsTop) < 0.5 && Math.abs(measured.rowHeight - current.rowHeight) < 0.001
-    );
 }

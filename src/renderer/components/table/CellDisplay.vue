@@ -167,6 +167,7 @@ function starLabel(stars: number): string {
 
 .cell-text {
     display: block;
+    height: $size-16;
     padding: 0 $space-2;
     line-height: $size-16;
     font-size: $font-size-base;
