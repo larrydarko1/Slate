@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef, watch, useTemplateRef } from 'vue';
+import { computed, nextTick, toRef, watch, useTemplateRef } from 'vue';
 
 import ContextMenu from '@/renderer/components/ContextMenu.vue';
 import IconCloseSmall from '@/renderer/components/icons/IconCloseSmall.vue';
@@ -15,6 +15,7 @@ import { useRowWindow } from '@/renderer/composables/table/useRowWindow';
 import { useTableCellRendering } from '@/renderer/composables/table/useTableCellRendering';
 import { useTableContextMenus } from '@/renderer/composables/table/useTableContextMenus';
 import { useTableKeyboard } from '@/renderer/composables/table/useTableKeyboard';
+import { useTableName } from '@/renderer/composables/table/useTableName';
 import { useTableNotes } from '@/renderer/composables/table/useTableNotes';
 import { useTableStructure } from '@/renderer/composables/table/useTableStructure';
 import { injectSpreadsheet } from '@/renderer/composables/useSpreadsheet';
@@ -33,9 +34,7 @@ const nameInputRef = useTemplateRef<HTMLInputElement>('nameInputRef');
 const cellInputRef = useTemplateRef<HTMLInputElement[]>('cellInputRef');
 const ctxMenu = useTemplateRef<ContextMenuApi>('ctxMenu');
 
-const editingName = ref(false);
-const localName = ref(props.table.name);
-
+const { editingName, localName, startNameEdit, commitName, cancelNameEdit } = useTableName(tableRef, ss, nameInputRef);
 const { startDrag, startColResize, startAddRowDrag, startAddColDrag } = useTableStructure(tableRef, ss, editingName);
 const { isSelectionCorner, isCellInFillPreview, startFillDrag, fillToEnd } = useFillHandle(tableRef, ss, tableEl);
 
@@ -98,22 +97,6 @@ const tableStyle = computed((): { left: string; top: string; zIndex: number } =>
     top: `${props.table.y}px`,
     zIndex: props.table.zIndex,
 }));
-
-function startNameEdit(): void {
-    localName.value = props.table.name;
-    editingName.value = true;
-    void nextTick((): void => nameInputRef.value?.select());
-}
-
-function commitName(): void {
-    editingName.value = false;
-    if (localName.value.trim() !== '') ss.renameTable(props.table.id, localName.value.trim());
-}
-
-function cancelNameEdit(): void {
-    editingName.value = false;
-    localName.value = props.table.name;
-}
 
 function onCornerClick(): void {
     ss.selectAll(props.table.id);
