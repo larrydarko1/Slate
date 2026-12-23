@@ -1,8 +1,8 @@
 /**
  * csvWorker — runs readCsv on a worker thread, one per import.
  *
- * Decoding and parsing a 20 MB file, the limit, took under 100 ms on the Mac it
- * was measured on, and an older laptop is slower. On the main process every
+ * Decoding and parsing a 20 MB file, the limit, took under 100 ms where it was
+ * measured, and an older laptop is slower. On the main process every
  * window, menu and IPC reply waits that long; on a worker, only the import does.
  * The worker gets a copy of the bytes and posts back the rows, which are checked
  * before use, since a message from another thread arrives untyped. A worker

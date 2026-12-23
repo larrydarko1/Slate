@@ -3,10 +3,10 @@
  * Owns: turning the OS locale into a tag Intl formats dates by.
  * Does NOT own: date parsing and formatting (renderer engine/dates.ts).
  *
- * The renderer's own Intl default follows the UI language alone, so a Mac set to
- * English (US) with its region set to Malta formats dates as en-US does. macOS
- * reports such a region as an `@rg=mtzzzz` override, which Intl ignores, so the
- * region it names replaces the language's own: en_US@rg=mtzzzz becomes en-MT.
+ * The renderer's own Intl default follows the UI language alone, so it misses a
+ * region set apart from the language. The system locale can carry that region as
+ * an ICU `@rg=` keyword, which Intl ignores, so the region it names replaces the
+ * language's own: en_US@rg=mtzzzz becomes en-MT.
  */
 
 const REGION_SUBTAG = /^(?:[A-Za-z]{2}|\d{3})$/;
