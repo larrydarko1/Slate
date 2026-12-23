@@ -36,16 +36,14 @@ import {
 
 const SLATE_FILTER = { name: 'Slate Spreadsheet', extensions: [SLATE_EXTENSION.slice(1)] };
 const CSV_FILTER = { name: 'CSV', extensions: CSV_EXTENSIONS.map((extension): string => extension.slice(1)) };
-const ALL_FILES_FILTER = { name: 'All Files', extensions: ['*'] };
-
-const SAVE_FILTERS = [SLATE_FILTER, ALL_FILES_FILTER];
-const IMPORT_FILTERS = [CSV_FILTER, ALL_FILES_FILTER];
+// No All Files choice: it would only list files the handlers below refuse
+const SAVE_FILTERS = [SLATE_FILTER];
+const IMPORT_FILTERS = [CSV_FILTER];
 // First is the default, so a CSV is as easy to open as a .slate
 const OPEN_FILTERS = [
     { name: 'Spreadsheets', extensions: [...SLATE_FILTER.extensions, ...CSV_FILTER.extensions] },
     SLATE_FILTER,
     CSV_FILTER,
-    ALL_FILES_FILTER,
 ];
 
 export function register(ipc: IpcMain, getWindows: () => BrowserWindow[]): void {
@@ -161,7 +159,10 @@ export function register(ipc: IpcMain, getWindows: () => BrowserWindow[]): void 
             });
             const filePath = picked.filePaths[0];
             if (picked.canceled || filePath === undefined) return { success: true, imported: null };
-            return await readImport(filePath);
+            // A name typed into the dialog skips its filter, so the files Open accepts are checked here too
+            const parsed = CsvPathSchema.safeParse(filePath);
+            if (!parsed.success) return { success: false, error: 'INVALID_ARGUMENTS' };
+            return await readImport(parsed.data);
         } catch (err) {
             return ipcFailure('file file:importCsv', err);
         }

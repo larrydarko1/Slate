@@ -121,6 +121,14 @@ describe('file service', () => {
             );
         });
 
+        it('offers only .slate files, the one kind Slate saves', async () => {
+            showSaveDialog.mockResolvedValue({ canceled: true });
+            await call('dialog:save', undefined);
+            expect(showSaveDialog.mock.calls[0]?.[1]).toMatchObject({
+                filters: [{ name: 'Slate Spreadsheet', extensions: ['slate'] }],
+            });
+        });
+
         it('reports cancelled when no window is open', async () => {
             windows = [];
             await expect(call('dialog:save', undefined)).resolves.toEqual({ canceled: true });
@@ -143,11 +151,15 @@ describe('file service', () => {
             await expect(call('dialog:open')).resolves.toEqual({ canceled: false, filePaths: ['/tmp/a.slate'] });
         });
 
-        it('offers .slate and CSV files together by default', async () => {
+        it('offers .slate and CSV files together by default, and nothing Slate cannot open', async () => {
             showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
             await call('dialog:open');
             expect(showOpenDialog.mock.calls[0]?.[1]).toMatchObject({
-                filters: [{ name: 'Spreadsheets', extensions: ['slate', 'csv', 'tsv', 'txt'] }, {}, {}, {}],
+                filters: [
+                    { name: 'Spreadsheets', extensions: ['slate', 'csv', 'tsv', 'txt'] },
+                    { name: 'Slate Spreadsheet', extensions: ['slate'] },
+                    { name: 'CSV', extensions: ['csv', 'tsv', 'txt'] },
+                ],
             });
         });
 
@@ -386,6 +398,21 @@ describe('file service', () => {
                 },
             });
             expect(readFile).toHaveBeenCalledWith('/tmp/Sales Q1.csv');
+        });
+
+        it('offers only the files it imports', async () => {
+            readFile.mockResolvedValue(Buffer.from('a,b\n'));
+            await call('file:importCsv');
+            expect(showOpenDialog.mock.calls[0]?.[1]).toMatchObject({
+                filters: [{ name: 'CSV', extensions: ['csv', 'tsv', 'txt'] }],
+            });
+        });
+
+        it('refuses a file of another kind, typed into the dialog, without reading it', async () => {
+            showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/tmp/export.dat'] });
+            await expect(call('file:importCsv')).resolves.toEqual({ success: false, error: 'INVALID_ARGUMENTS' });
+            expect(stat).not.toHaveBeenCalled();
+            expect(readFile).not.toHaveBeenCalled();
         });
 
         it('answers with nothing when the dialog is dismissed', async () => {

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Undo keeps fewer steps for a very large document. It still goes back up to 100 steps, but once those steps take more than 256 MB of memory the oldest are dropped, so editing a table of hundreds of thousands of cells cannot run Slate out of memory. The latest step is always kept.
 - Moving the active cell with the arrow keys, Tab or Enter past the top or bottom of the window pans the canvas to keep it in view.
 - The release schedule in the README says what happens when a quarter has nothing new: there is no release, rather than one with nothing in it.
+- The Open and Save dialogs no longer offer All Files. It only listed files Slate would refuse to open or save, so each dialog now shows just the files it can use.
 
 ### Fixed
 
