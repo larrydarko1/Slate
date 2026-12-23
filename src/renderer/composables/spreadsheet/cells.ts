@@ -98,16 +98,7 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
 
     function getDisplayValue(tableId: string, col: number, row: number): string {
         const cell = findCell(tableId, col, row);
-        if (cell === null) return '';
-
-        const raw = cell.formula !== undefined ? cell.computed : cell.value;
-        const cellType = cell.formula !== undefined ? (cell.computedType ?? cell.cellType) : cell.cellType;
-        const dp = cell.format?.decimalPlaces;
-
-        if (raw === null || raw === undefined) return '';
-        if (typeof raw === 'string' && raw.startsWith('#')) return raw;
-
-        return formatCellDisplay(raw, cellType, dp);
+        return cell === null ? '' : formatCellText(cell);
     }
 
     function getRawValue(tableId: string, col: number, row: number): string {
@@ -122,17 +113,14 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
 
     function getCellType(tableId: string, col: number, row: number): CellDataType {
         const cell = findCell(tableId, col, row);
-        if (cell === null) return 'empty';
-        if (cell.formula !== undefined) return cell.computedType ?? cell.cellType;
-        return cell.cellType;
+        return cell === null ? 'empty' : toShownType(cell);
     }
 
     function getCellAlignment(tableId: string, col: number, row: number): 'left' | 'right' | 'center' {
         const cell = findCell(tableId, col, row);
         if (cell === null) return 'left';
         if (cell.format?.align !== undefined) return cell.format.align;
-        const cellType = cell.formula !== undefined ? (cell.computedType ?? cell.cellType) : cell.cellType;
-        return getTypeAlignment(cellType);
+        return getTypeAlignment(toShownType(cell));
     }
 
     function setCellType(tableId: string, col: number, row: number, newType: CellDataType): void {
@@ -228,6 +216,20 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
         removeCellNote,
         cellHasNote,
     };
+}
+
+/** The type a cell shows: a formula's is the type of its result. */
+export function toShownType(cell: Cell): CellDataType {
+    if (cell.formula !== undefined) return cell.computedType ?? cell.cellType;
+    return cell.cellType;
+}
+
+/** The text a cell shows, its formula's result formatted; an error such as `#REF!` as it is. */
+export function formatCellText(cell: Cell): string {
+    const raw = cell.formula !== undefined ? cell.computed : cell.value;
+    if (raw === null || raw === undefined) return '';
+    if (typeof raw === 'string' && raw.startsWith('#')) return raw;
+    return formatCellDisplay(raw, toShownType(cell), cell.format?.decimalPlaces);
 }
 
 /**
