@@ -9,6 +9,7 @@ import CellSettingsPanel from '@/renderer/components/table/CellSettingsPanel.vue
 import NoteEditor from '@/renderer/components/table/NoteEditor.vue';
 import NotePopup from '@/renderer/components/table/NotePopup.vue';
 import { useCellPointer } from '@/renderer/composables/table/useCellPointer';
+import { useColumnSizers } from '@/renderer/composables/table/useColumnSizers';
 import { useFillHandle } from '@/renderer/composables/table/useFillHandle';
 import { useRowColReorder } from '@/renderer/composables/table/useRowColReorder';
 import { useRowWindow } from '@/renderer/composables/table/useRowWindow';
@@ -91,6 +92,7 @@ const { moveState, isCellLifted, isCellInMovePreview, onCellMouseDown, onCellMou
 
 const { onKeyDown, focusCellEditor } = useTableKeyboard(tableRef, ss, cellInputRef);
 const { windowRows, topSpace, bottomSpace } = useRowWindow(tableRef, ss, tableEl);
+const { sizerRows } = useColumnSizers(tableRef);
 
 const tableStyle = computed((): { left: string; top: string; zIndex: number } => ({
     left: `${props.table.x}px`,
@@ -335,6 +337,32 @@ watch(
                                 role="presentation"
                                 :colspan="table.columns.length + 2"></td>
                         </tr>
+                        <!-- Each column's widest cells and the last row number, drawn or not: collapsed, so unseen and unread, but the columns are sized by them -->
+                        <tr
+                            v-for="sizer in sizerRows"
+                            :key="sizer.key"
+                            class="row-sizer"
+                            role="presentation">
+                            <td class="row-header">{{ table.rows.length }}</td>
+                            <template
+                                v-for="slot in sizer.slots"
+                                :key="slot.ci">
+                                <td v-if="slot.ri === null"></td>
+                                <td
+                                    v-else
+                                    class="cell"
+                                    :class="cellClasses(slot.ci, slot.ri)"
+                                    :style="cellTdStyle(slot.ci, slot.ri)"
+                                    :colspan="slot.colspan">
+                                    <CellDisplay
+                                        :text="ss.getDisplayValue(table.id, slot.ci, slot.ri)"
+                                        :is-url="ss.getCellType(table.id, slot.ci, slot.ri) === 'url'"
+                                        :text-class="cellTextClass(slot.ci, slot.ri)"
+                                        :text-style="cellTextStyle(slot.ci, slot.ri)"
+                                        :control="findControlState(slot.ci, slot.ri)" />
+                                </td>
+                            </template>
+                        </tr>
                         <!-- Add row drag handle: a mouse control, and no row of the table -->
                         <tr role="presentation">
                             <td
@@ -482,7 +510,6 @@ watch(
 
 .table-grid {
     border-collapse: collapse;
-    table-layout: fixed;
 
     :where(th, td) {
         padding: 0;
@@ -561,6 +588,10 @@ watch(
     &:hover {
         background: $color-bg-hover;
     }
+}
+
+.row-sizer {
+    visibility: collapse;
 }
 
 .row-header {

@@ -31,7 +31,7 @@ describe('SpreadsheetTable', () => {
     describe('the grid', () => {
         it('renders a header per column and a row per row', () => {
             expect(wrapper.findAll('.col-header')).toHaveLength(5);
-            expect(wrapper.findAll('.row-header')).toHaveLength(8);
+            expect(wrapper.findAll('tr[data-row]')).toHaveLength(8);
         });
 
         it('labels columns in letters and rows in numbers', () => {
@@ -540,7 +540,7 @@ describe('SpreadsheetTable', () => {
         });
 
         it('draws only the rows on screen, and a spacer for the rest', () => {
-            expect(wrapper.findAll('.row-header')).toHaveLength(38);
+            expect(wrapper.findAll('tr[data-row]')).toHaveLength(38);
             const spacers = wrapper.findAll('.row-spacer');
             expect(spacers).toHaveLength(1);
             expect(spacers[0]!.attributes('style')).toContain('height: 25012px');
@@ -578,7 +578,8 @@ describe('SpreadsheetTable', () => {
             ss.canvasOffset.value = { x: 0, y: -2600 };
             await wrapper.vm.$nextTick();
             const notRows = wrapper.findAll('tbody tr:not([data-row])');
-            expect(notRows).toHaveLength(3);
+            // Two spacers, the column's two widest cells and the add-row handle
+            expect(notRows).toHaveLength(5);
             for (const tr of notRows) expect(tr.attributes('role')).toBe('presentation');
         });
     });
