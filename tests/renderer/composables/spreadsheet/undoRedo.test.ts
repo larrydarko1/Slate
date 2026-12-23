@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest';
 
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
 
+// History is capped at 128M characters (256 MB): two snapshots holding one of these fit, three do not
+const LARGE_CELL = 50_000_000;
+
 /**
  * `pushUndo` collapses every call inside one microtask into a single snapshot,
  * so anything that should be separately undoable has to be separated by an
@@ -142,5 +145,46 @@ describe('undoRedo', () => {
         ss.undo();
         ss.redo();
         expect(ss.getDisplayValue(id, 0, 0)).toBe('a');
+    });
+
+    it('keeps the last 100 steps', async () => {
+        for (let i = 1; i <= 105; i++) {
+            ss.setCellValue(id, 0, 0, String(i));
+            await settle();
+        }
+        for (let i = 0; i < 100; i++) ss.undo();
+        expect(ss.getDisplayValue(id, 0, 0)).toBe('5');
+        expect(ss.canUndo.value).toBe(false);
+    });
+
+    describe('a history past 256 MB', () => {
+        async function editLarge(step: number): Promise<void> {
+            ss.setCellValue(id, 0, 0, `${step}:${'x'.repeat(LARGE_CELL)}`);
+            await settle();
+        }
+
+        beforeEach(async () => {
+            for (const step of [1, 2, 3, 4]) await editLarge(step);
+        });
+
+        it('drops the oldest steps until it fits', () => {
+            ss.undo();
+            ss.undo();
+            expect(ss.getRawValue(id, 0, 0).startsWith('2:')).toBe(true);
+            expect(ss.canUndo.value).toBe(false);
+        });
+
+        it('frees the room the redo steps took once a new edit drops them', async () => {
+            ss.undo();
+            ss.undo();
+            ss.setCellValue(id, 0, 1, 'small');
+            await settle();
+            ss.setCellValue(id, 0, 2, 'small');
+            await settle();
+            ss.undo();
+            ss.undo();
+            expect(ss.getRawValue(id, 0, 0).startsWith('2:')).toBe(true);
+            expect(ss.getRawValue(id, 0, 1)).toBe('');
+        });
     });
 });

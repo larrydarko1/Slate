@@ -248,4 +248,21 @@ describe('canvases', () => {
             expect(ss.canvasOffset.value).toStrictEqual(PANNED_AWAY);
         });
     });
+
+    describe('the viewport size', () => {
+        it('is unknown before a workspace is on screen', () => {
+            expect(ss.findViewportSize()).toBeNull();
+        });
+
+        it('is what the workspace measures', () => {
+            ss.attachViewport(() => ({ items: [], viewport: { width: 800, height: 520 } }));
+            expect(ss.findViewportSize()).toStrictEqual({ width: 800, height: 520 });
+        });
+
+        it('is unknown again once the workspace detaches', () => {
+            const detach = ss.attachViewport(() => ({ items: [], viewport: { width: 800, height: 520 } }));
+            detach();
+            expect(ss.findViewportSize()).toBeNull();
+        });
+    });
 });

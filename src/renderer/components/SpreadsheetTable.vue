@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef, watch, useTemplateRef } from 'vue';
+import { computed, nextTick, toRef, watch, useTemplateRef } from 'vue';
 
 import ContextMenu from '@/renderer/components/ContextMenu.vue';
 import IconCloseSmall from '@/renderer/components/icons/IconCloseSmall.vue';
@@ -8,11 +8,15 @@ import CellDisplay from '@/renderer/components/table/CellDisplay.vue';
 import CellSettingsPanel from '@/renderer/components/table/CellSettingsPanel.vue';
 import NoteEditor from '@/renderer/components/table/NoteEditor.vue';
 import NotePopup from '@/renderer/components/table/NotePopup.vue';
-import { useCellMove } from '@/renderer/composables/table/useCellMove';
+import { useCellPointer } from '@/renderer/composables/table/useCellPointer';
+import { useColumnSizers } from '@/renderer/composables/table/useColumnSizers';
 import { useFillHandle } from '@/renderer/composables/table/useFillHandle';
 import { useRowColReorder } from '@/renderer/composables/table/useRowColReorder';
+import { useRowWindow } from '@/renderer/composables/table/useRowWindow';
 import { useTableCellRendering } from '@/renderer/composables/table/useTableCellRendering';
 import { useTableContextMenus } from '@/renderer/composables/table/useTableContextMenus';
+import { useTableKeyboard } from '@/renderer/composables/table/useTableKeyboard';
+import { useTableName } from '@/renderer/composables/table/useTableName';
 import { useTableNotes } from '@/renderer/composables/table/useTableNotes';
 import { useTableStructure } from '@/renderer/composables/table/useTableStructure';
 import { injectSpreadsheet } from '@/renderer/composables/useSpreadsheet';
@@ -31,9 +35,7 @@ const nameInputRef = useTemplateRef<HTMLInputElement>('nameInputRef');
 const cellInputRef = useTemplateRef<HTMLInputElement[]>('cellInputRef');
 const ctxMenu = useTemplateRef<ContextMenuApi>('ctxMenu');
 
-const editingName = ref(false);
-const localName = ref(props.table.name);
-
+const { editingName, localName, startNameEdit, commitName, cancelNameEdit } = useTableName(tableRef, ss, nameInputRef);
 const { startDrag, startColResize, startAddRowDrag, startAddColDrag } = useTableStructure(tableRef, ss, editingName);
 const { isSelectionCorner, isCellInFillPreview, startFillDrag, fillToEnd } = useFillHandle(tableRef, ss, tableEl);
 
@@ -52,13 +54,13 @@ const {
 } = useTableCellRendering(tableRef, ss, isCellInFillPreview);
 
 const {
-    reorderRowState,
-    reorderColState,
     onRowHeaderMouseDown,
     onRowHeaderMouseOver,
     onColHeaderMouseDown,
     onColHeaderMouseOver,
     resetDragFlags,
+    rowReorderClass,
+    colReorderClass,
 } = useRowColReorder(tableRef, ss, tableEl);
 
 const {
@@ -81,92 +83,22 @@ const { onColumnContextMenu, onRowContextMenu, onCellContextMenu } = useTableCon
     openNoteEditor,
 );
 
+const { moveState, isCellLifted, isCellInMovePreview, onCellMouseDown, onCellMouseOver } = useCellPointer(
+    tableRef,
+    ss,
+    tableEl,
+    resetDragFlags,
+);
+
+const { onKeyDown, focusCellEditor } = useTableKeyboard(tableRef, ss, cellInputRef);
+const { windowRows, topSpace, bottomSpace } = useRowWindow(tableRef, ss, tableEl);
+const { sizerRows } = useColumnSizers(tableRef);
+
 const tableStyle = computed((): { left: string; top: string; zIndex: number } => ({
     left: `${props.table.x}px`,
     top: `${props.table.y}px`,
     zIndex: props.table.zIndex,
 }));
-
-let isDragging = false;
-
-const { moveState, pressSelection, hoverCell, isCellLifted, isCellInMovePreview } = useCellMove(
-    tableRef,
-    ss,
-    startSelectionDrag,
-);
-let isChartDragging = false;
-let chartDragStart: { ci: number; ri: number } | null = null;
-
-/** A plain press: select the cell and start extending the selection as the pointer moves. */
-function startSelectionDrag(ci: number, ri: number): void {
-    ss.selectCell(props.table.id, ci, ri);
-    isDragging = true;
-    document.addEventListener('mouseup', onSelectionMouseUp);
-}
-
-function startNameEdit(): void {
-    localName.value = props.table.name;
-    editingName.value = true;
-    void nextTick((): void => nameInputRef.value?.select());
-}
-
-function commitName(): void {
-    editingName.value = false;
-    if (localName.value.trim() !== '') ss.renameTable(props.table.id, localName.value.trim());
-}
-
-function cancelNameEdit(): void {
-    editingName.value = false;
-    localName.value = props.table.name;
-}
-
-function onCellMouseDown(ci: number, ri: number, e: MouseEvent): void {
-    if (ss.chartSelectionActive.value) {
-        e.preventDefault();
-        e.stopPropagation();
-        isChartDragging = true;
-        chartDragStart = { ci, ri };
-        ss.handleChartCellSelection(props.table.id, ci, ri, ci, ri, false);
-        document.addEventListener('mouseup', onChartDragEnd);
-        return;
-    }
-
-    if (ss.formulaMode.value && ss.isEditing.value) {
-        e.preventDefault();
-        e.stopPropagation();
-        ss.insertCellReference(props.table.id, ci, ri);
-        return;
-    }
-
-    if (e.shiftKey) ss.extendSelection(props.table.id, ci, ri);
-    else if (!pressSelection(ci, ri)) startSelectionDrag(ci, ri);
-    void nextTick((): void => tableEl.value?.focus());
-}
-
-function onCellMouseOver(ci: number, ri: number): void {
-    if (isChartDragging && chartDragStart !== null) {
-        const startCol = Math.min(chartDragStart.ci, ci);
-        const startRow = Math.min(chartDragStart.ri, ri);
-        const endCol = Math.max(chartDragStart.ci, ci);
-        const endRow = Math.max(chartDragStart.ri, ri);
-        ss.handleChartCellSelection(props.table.id, startCol, startRow, endCol, endRow, true);
-        return;
-    }
-    if (hoverCell(ci, ri)) return;
-    if (isDragging) ss.extendSelection(props.table.id, ci, ri);
-}
-
-function onChartDragEnd(): void {
-    isChartDragging = false;
-    chartDragStart = null;
-    document.removeEventListener('mouseup', onChartDragEnd);
-}
-
-function onSelectionMouseUp(): void {
-    isDragging = false;
-    resetDragFlags();
-    document.removeEventListener('mouseup', onSelectionMouseUp);
-}
 
 function onCornerClick(): void {
     ss.selectAll(props.table.id);
@@ -180,13 +112,7 @@ function onTableMouseDown(): void {
 function onCellDblClick(ci: number, ri: number): void {
     ss.selectCell(props.table.id, ci, ri);
     ss.startEditing();
-    void nextTick((): void => {
-        const inp = cellInputRef.value?.[0];
-        if (inp !== undefined) {
-            inp.focus();
-            inp.select();
-        }
-    });
+    focusCellEditor({ select: true });
 }
 
 function onCellInput(e: Event): void {
@@ -213,83 +139,6 @@ function onCellEditBlur(): void {
     setTimeout((): void => {
         if (ss.isEditing.value) ss.commitEdit();
     }, 100);
-}
-
-function onKeyDown(e: KeyboardEvent): void {
-    // A key typed into the table's name is the name's, not a cell's
-    if (ss.isEditing.value || e.target instanceof HTMLInputElement) return;
-    const ac = ss.activeCell.value;
-    if (ac?.tableId !== props.table.id) return;
-
-    const mod = e.metaKey || e.ctrlKey;
-    if (mod && e.key === 'c') {
-        e.preventDefault();
-        void ss.copyCells();
-        return;
-    }
-    if (mod && e.key === 'x') {
-        e.preventDefault();
-        void ss.cutCells();
-        return;
-    }
-    if (mod && e.key === 'v') {
-        e.preventDefault();
-        void ss.pasteCells();
-        return;
-    }
-
-    if (!mod && ss.handleControlKey(e)) {
-        e.preventDefault();
-        return;
-    }
-
-    switch (e.key) {
-        case 'ArrowUp':
-            e.preventDefault();
-            ss.moveSelection(0, -1);
-            break;
-        case 'ArrowDown':
-            e.preventDefault();
-            ss.moveSelection(0, 1);
-            break;
-        case 'ArrowLeft':
-            e.preventDefault();
-            ss.moveSelection(-1, 0);
-            break;
-        case 'ArrowRight':
-            e.preventDefault();
-            ss.moveSelection(1, 0);
-            break;
-        case 'Tab':
-            e.preventDefault();
-            ss.moveSelection(e.shiftKey ? -1 : 1, 0);
-            break;
-        case 'Enter':
-            e.preventDefault();
-            ss.startEditing();
-            void nextTick((): void => {
-                const inp = cellInputRef.value?.[0];
-                if (inp !== undefined) {
-                    inp.focus();
-                    inp.select();
-                }
-            });
-            break;
-        case 'Delete':
-        case 'Backspace':
-            e.preventDefault();
-            ss.clearActiveCell();
-            break;
-        default:
-            if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                e.preventDefault();
-                ss.startEditing(e.key);
-                void nextTick((): void => {
-                    const inp = cellInputRef.value?.[0];
-                    if (inp !== undefined) inp.focus();
-                });
-            }
-    }
 }
 
 watch(
@@ -354,9 +203,12 @@ watch(
 
             <!-- Table grid -->
             <div class="table-grid-wrapper">
-                <table class="table-grid">
+                <!-- Only the rows on screen are drawn, so screen readers get each row's place from aria-rowindex -->
+                <table
+                    class="table-grid"
+                    :aria-rowcount="table.rows.length + 1">
                     <thead>
-                        <tr>
+                        <tr aria-rowindex="1">
                             <th
                                 class="corner-cell"
                                 :class="{ 'all-selected': ss.isEntireTableSelected(table.id) }"
@@ -370,21 +222,7 @@ watch(
                                 :key="col.id"
                                 :style="{ width: col.width + 'px', minWidth: col.width + 'px' }"
                                 class="col-header"
-                                :class="{
-                                    'col-selected': ss.isColInSelection(table.id, ci),
-                                    'reorder-source':
-                                        reorderColState.active &&
-                                        ci >= reorderColState.fromStart &&
-                                        ci <= reorderColState.fromEnd,
-                                    'reorder-drop-before':
-                                        reorderColState.active &&
-                                        reorderColState.toIdx === ci &&
-                                        reorderColState.toIdx < reorderColState.fromStart,
-                                    'reorder-drop-after':
-                                        reorderColState.active &&
-                                        reorderColState.toIdx === ci &&
-                                        reorderColState.toIdx > reorderColState.fromEnd,
-                                }"
+                                :class="[{ 'col-selected': ss.isColInSelection(table.id, ci) }, colReorderClass(ci)]"
                                 @mousedown.stop="onColHeaderMouseDown(ci, $event)"
                                 @mouseover="onColHeaderMouseOver(ci)"
                                 @contextmenu.prevent="onColumnContextMenu(ci, $event)">
@@ -404,40 +242,24 @@ watch(
                     </thead>
                     <tbody>
                         <tr
-                            v-for="(row, ri) in table.rows"
+                            v-if="topSpace > 0"
+                            class="row-spacer"
+                            role="presentation"
+                            :style="{ height: topSpace + 'px' }">
+                            <td
+                                role="presentation"
+                                :colspan="table.columns.length + 2"></td>
+                        </tr>
+                        <tr
+                            v-for="{ row, ri } in windowRows"
                             :key="ri"
-                            :class="{
-                                'reorder-row-source':
-                                    reorderRowState.active &&
-                                    ri >= reorderRowState.fromStart &&
-                                    ri <= reorderRowState.fromEnd,
-                                'reorder-row-drop-before':
-                                    reorderRowState.active &&
-                                    reorderRowState.toIdx === ri &&
-                                    reorderRowState.toIdx < reorderRowState.fromStart,
-                                'reorder-row-drop-after':
-                                    reorderRowState.active &&
-                                    reorderRowState.toIdx === ri &&
-                                    reorderRowState.toIdx > reorderRowState.fromEnd,
-                            }">
+                            :data-row="ri"
+                            :aria-rowindex="ri + 2"
+                            :class="rowReorderClass(ri)">
                             <!-- eslint-disable-next-line a11y/mouse-events-have-key-events -->
                             <td
                                 class="row-header"
-                                :class="{
-                                    'row-selected': ss.isRowInSelection(table.id, ri),
-                                    'reorder-source':
-                                        reorderRowState.active &&
-                                        ri >= reorderRowState.fromStart &&
-                                        ri <= reorderRowState.fromEnd,
-                                    'reorder-drop-before':
-                                        reorderRowState.active &&
-                                        reorderRowState.toIdx === ri &&
-                                        reorderRowState.toIdx < reorderRowState.fromStart,
-                                    'reorder-drop-after':
-                                        reorderRowState.active &&
-                                        reorderRowState.toIdx === ri &&
-                                        reorderRowState.toIdx > reorderRowState.fromEnd,
-                                }"
+                                :class="{ 'row-selected': ss.isRowInSelection(table.id, ri) }"
                                 @mousedown.stop="onRowHeaderMouseDown(ri, $event)"
                                 @mouseover="onRowHeaderMouseOver(ri)"
                                 @contextmenu.prevent="onRowContextMenu(ri, $event)">
@@ -506,10 +328,46 @@ watch(
                                 </td>
                             </template>
                         </tr>
-                        <!-- Add row drag handle -->
-                        <tr>
+                        <tr
+                            v-if="bottomSpace > 0"
+                            class="row-spacer"
+                            role="presentation"
+                            :style="{ height: bottomSpace + 'px' }">
+                            <td
+                                role="presentation"
+                                :colspan="table.columns.length + 2"></td>
+                        </tr>
+                        <!-- Each column's widest cells and the last row number, drawn or not: collapsed, so unseen and unread, but the columns are sized by them -->
+                        <tr
+                            v-for="sizer in sizerRows"
+                            :key="sizer.key"
+                            class="row-sizer"
+                            role="presentation">
+                            <td class="row-header">{{ table.rows.length }}</td>
+                            <template
+                                v-for="slot in sizer.slots"
+                                :key="slot.ci">
+                                <td v-if="slot.ri === null"></td>
+                                <td
+                                    v-else
+                                    class="cell"
+                                    :class="cellClasses(slot.ci, slot.ri)"
+                                    :style="cellTdStyle(slot.ci, slot.ri)"
+                                    :colspan="slot.colspan">
+                                    <CellDisplay
+                                        :text="ss.getDisplayValue(table.id, slot.ci, slot.ri)"
+                                        :is-url="ss.getCellType(table.id, slot.ci, slot.ri) === 'url'"
+                                        :text-class="cellTextClass(slot.ci, slot.ri)"
+                                        :text-style="cellTextStyle(slot.ci, slot.ri)"
+                                        :control="findControlState(slot.ci, slot.ri)" />
+                                </td>
+                            </template>
+                        </tr>
+                        <!-- Add row drag handle: a mouse control, and no row of the table -->
+                        <tr role="presentation">
                             <td
                                 class="add-row-cell"
+                                role="presentation"
                                 :colspan="table.columns.length + 2"
                                 title="Drag to add rows"
                                 @mousedown.stop.prevent="startAddRowDrag($event)">
@@ -652,7 +510,6 @@ watch(
 
 .table-grid {
     border-collapse: collapse;
-    table-layout: fixed;
 
     :where(th, td) {
         padding: 0;
@@ -731,6 +588,10 @@ watch(
     &:hover {
         background: $color-bg-hover;
     }
+}
+
+.row-sizer {
+    visibility: collapse;
 }
 
 .row-header {
@@ -878,14 +739,6 @@ tr.reorder-row-drop-before > td {
 }
 
 tr.reorder-row-drop-after > td {
-    box-shadow: inset 0 (-$size-1) 0 0 $color-accent;
-}
-
-.row-header.reorder-drop-before {
-    box-shadow: inset 0 $size-1 0 0 $color-accent;
-}
-
-.row-header.reorder-drop-after {
     box-shadow: inset 0 (-$size-1) 0 0 $color-accent;
 }
 

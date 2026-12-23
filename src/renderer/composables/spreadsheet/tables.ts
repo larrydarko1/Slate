@@ -1,8 +1,11 @@
 /**
  * createTables — table CRUD, row/column operations, and bulk selection operations.
- * Owns: addTable, removeTable, renameTable, moveTable, row/col add/delete/insert, bulk delete.
- * Does NOT own: reordering (useTableReorder.ts), sorting (useTableSort.ts), cell access (useCells.ts).
+ * Owns: addTable, addImportedTable, removeTable, renameTable, moveTable, row/col add/delete/insert, bulk delete.
+ * Does NOT own: reordering (tableReorder.ts), sorting (tableSort.ts), cell access (cells.ts).
  */
+import { toTypedValue } from '@/renderer/composables/spreadsheet/cells';
+import type { DetectOptions } from '@/renderer/composables/spreadsheet/engine/cellTypes';
+import { findColumnDateOrder } from '@/renderer/composables/spreadsheet/engine/dates';
 import type { SpreadsheetFormulaEngine } from '@/renderer/composables/spreadsheet/formulaEngine';
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
@@ -10,9 +13,11 @@ import { createTableReorder } from '@/renderer/composables/spreadsheet/tableReor
 import { createTableSort } from '@/renderer/composables/spreadsheet/tableSort';
 import type { Cell, SpreadsheetTable, MergedRegion } from '@/renderer/types/spreadsheet';
 import { generateId, createEmptyCell, createDefaultTable } from '@/renderer/types/spreadsheet';
+import type { DecimalMark, ImportedCsv } from '@/schemas/csv';
 
 export type SpreadsheetTables = {
     addTable: () => void;
+    addImportedTable: (imported: ImportedCsv) => void;
     removeTable: (tableId: string) => void;
     renameTable: (tableId: string, name: string) => void;
     moveTable: (tableId: string, x: number, y: number) => void;
@@ -59,13 +64,55 @@ export function createTables(state: SpreadsheetCoreState, deps: TablesDeps): Spr
     function addTable(): void {
         deps.pushUndo();
         state.counters.tableCount++;
+        placeTable(createDefaultTable(0, 0, `Table ${state.counters.tableCount}`));
+    }
+
+    /**
+     * A table of the file's rows read as if typed, numbers in the file's own
+     * convention, short rows padded with empty cells, the first row its header.
+     */
+    function addImportedTable({ name, rows, decimalMark }: ImportedCsv): void {
+        deps.pushUndo();
+        state.counters.tableCount++;
+        let columnCount = 0;
+        for (const row of rows) columnCount = Math.max(columnCount, row.length);
+        placeTable({
+            id: generateId('tbl'),
+            name: buildFreeTableName(name.trim() === '' ? 'Imported' : name.trim()),
+            x: 0,
+            y: 0,
+            zIndex: 0,
+            columns: Array.from({ length: columnCount }, () => ({ id: generateId('col'), width: 120 })),
+            rows: toTypedRows(rows, columnCount, decimalMark),
+            headerRows: 1,
+            mergedRegions: [],
+        });
+        // A formula naming this table before it existed resolves now
+        deps.recalculate();
+    }
+
+    // Each new table steps down and right of the last, so a second one never hides the first
+    function placeTable(table: SpreadsheetTable): void {
         const offsetIdx = state.activeCanvas.value.tables.length;
         const zoom = state.canvasZoom.value;
-        const posX = (-state.canvasOffset.value.x + 80 + offsetIdx * 40) / zoom;
-        const posY = (-state.canvasOffset.value.y + 60 + offsetIdx * 40) / zoom;
-        const table = createDefaultTable(posX, posY, `Table ${state.counters.tableCount}`);
+        table.x = (-state.canvasOffset.value.x + 80 + offsetIdx * 40) / zoom;
+        table.y = (-state.canvasOffset.value.y + 60 + offsetIdx * 40) / zoom;
         table.zIndex = ++state.counters.maxZ;
         state.activeCanvas.value.tables.push(table);
+    }
+
+    // Formulas find a table by name, ignoring case, so two tables differing only in case would shadow each other
+    function buildFreeTableName(wanted: string): string {
+        const taken = state.canvases.value.flatMap((canvas): string[] =>
+            canvas.tables.map((table): string => table.name),
+        );
+        const isTaken = (name: string): boolean =>
+            taken.some(
+                (takenName): boolean => takenName.localeCompare(name, undefined, { sensitivity: 'accent' }) === 0,
+            );
+        let candidate = wanted;
+        for (let suffix = 2; isTaken(candidate); suffix++) candidate = `${wanted} ${String(suffix)}`;
+        return candidate;
     }
 
     function removeTable(tableId: string): void {
@@ -332,6 +379,7 @@ export function createTables(state: SpreadsheetCoreState, deps: TablesDeps): Spr
 
     return {
         addTable,
+        addImportedTable,
         removeTable,
         renameTable,
         moveTable,
@@ -354,4 +402,17 @@ export function createTables(state: SpreadsheetCoreState, deps: TablesDeps): Spr
         deleteSelectedRows,
         deleteSelectedColumns,
     };
+}
+
+/**
+ * A file's rows as cells, each typed as if it had been typed, by the file's
+ * convention where it has one. A column's dates follow the order the column
+ * proves, since the system's region says nothing about where the file was made.
+ */
+function toTypedRows(rows: string[][], columnCount: number, decimalMark: DecimalMark | null): Cell[][] {
+    const columnOptions = Array.from({ length: columnCount }, (_, col): DetectOptions => {
+        const dateOrder = findColumnDateOrder(rows.map((row) => row[col] ?? ''));
+        return { ...(decimalMark === null ? {} : { decimalMark }), ...(dateOrder === null ? {} : { dateOrder }) };
+    });
+    return rows.map((row) => columnOptions.map((options, col): Cell => toTypedValue(row[col] ?? '', options)));
 }

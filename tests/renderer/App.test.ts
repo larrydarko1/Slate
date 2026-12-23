@@ -52,6 +52,18 @@ describe('App', () => {
         expect(wrapper.findAll('.spreadsheet-table')).toHaveLength(1);
     });
 
+    it('starts with nothing unsaved', async () => {
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('.unsaved-message').exists()).toBe(false);
+    });
+
+    it('opens a file from a fresh window without asking', async () => {
+        press('o');
+        await flushPromises();
+        expect(api.readFile).toHaveBeenCalledWith('/tmp/book.slate');
+        expect(api.showConfirmDialog).not.toHaveBeenCalled();
+    });
+
     it('renders the whole shell', () => {
         expect(wrapper.find('.toolbar').exists()).toBe(true);
         expect(wrapper.find('.formula-bar').exists()).toBe(true);
@@ -76,11 +88,29 @@ describe('App', () => {
             expect(wrapper.find('.canvas-chart').exists()).toBe(true);
         });
 
+        it('imports a CSV as a new table', async () => {
+            vi.mocked(api.importCsv).mockResolvedValue({
+                success: true,
+                imported: { name: 'Jobs', rows: [['Company'], ['Klarna']], decimalMark: '.' },
+            });
+            await byTitle('Import CSV').trigger('click');
+            await flushPromises();
+            expect(wrapper.findAll('.spreadsheet-table')).toHaveLength(2);
+            expect(wrapper.text()).toContain('Klarna');
+        });
+
         it('clears the canvas on new file', async () => {
             await byTitle('Add table').trigger('click');
             await byTitle('New (⌘N)').trigger('click');
             await flushPromises();
             expect(api.showConfirmDialog).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'New File' }));
+            expect(wrapper.findAll('.spreadsheet-table')).toHaveLength(0);
+        });
+
+        it('starts a new file without asking when nothing is unsaved', async () => {
+            await byTitle('New (⌘N)').trigger('click');
+            await flushPromises();
+            expect(api.showConfirmDialog).not.toHaveBeenCalled();
             expect(wrapper.findAll('.spreadsheet-table')).toHaveLength(0);
         });
 

@@ -1,7 +1,7 @@
 /**
  * createCanvases — canvas CRUD, zoom controls, and tab reordering.
  * Owns: addCanvas, removeCanvas, renameCanvas, switchCanvas, zoom, show all, reorder.
- * Does NOT own: reactive state (state.ts), recalculation (useFormulaEngine.ts), the
+ * Does NOT own: reactive state (state.ts), recalculation (formulaEngine.ts), the
  * fit arithmetic (viewFit.ts), measuring what is on the canvas (CanvasWorkspace.vue).
  */
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
@@ -9,6 +9,7 @@ import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/st
 import {
     type CanvasView,
     type ViewMeasurement,
+    type ViewportSize,
     buildFitView,
     findBounds,
     isAnyInView,
@@ -31,6 +32,7 @@ export type SpreadsheetCanvases = {
     showAll: () => void;
     revealHiddenContent: () => void;
     attachViewport: (measure: () => ViewMeasurement) => () => void;
+    findViewportSize: () => ViewportSize | null;
 };
 
 type CanvasesDeps = {
@@ -147,6 +149,11 @@ export function createCanvases(state: SpreadsheetCoreState, deps: CanvasesDeps):
         };
     }
 
+    /** Null while no workspace is mounted to measure. */
+    function findViewportSize(): ViewportSize | null {
+        return measureViewport?.().viewport ?? null;
+    }
+
     function showAll(): void {
         if (measureViewport === null) return;
         const { items, viewport } = measureViewport();
@@ -191,5 +198,6 @@ export function createCanvases(state: SpreadsheetCoreState, deps: CanvasesDeps):
         showAll,
         revealHiddenContent,
         attachViewport,
+        findViewportSize,
     };
 }

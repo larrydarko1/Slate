@@ -171,6 +171,7 @@ export function useSpreadsheet(): SpreadsheetState {
         recalculateMaxZ: helpers.recalculateMaxZ,
         revealHiddenContent: canvases.revealHiddenContent,
         clearUndoHistory: undoRedo.clearHistory,
+        addImportedTable: tables.addImportedTable,
     });
 
     // ── Unified public API ───────────────────────────────────────────────────

@@ -15,9 +15,11 @@ export function stubElectronApi(overrides: Partial<ElectronAPI> = {}): ElectronA
         showConfirmDialog: vi.fn().mockResolvedValue(true),
         writeFile: vi.fn().mockResolvedValue({ success: true }),
         readFile: vi.fn().mockResolvedValue({ success: true, content: '{}' }),
+        importCsv: vi.fn().mockResolvedValue({ success: true, imported: null }),
+        readCsv: vi.fn().mockResolvedValue({ success: false, error: 'NOT_FOUND' }),
         onOpenFile: vi.fn().mockReturnValue(() => {}),
         openExternal: vi.fn().mockResolvedValue({ success: true }),
-        dateLocale: '',
+        locale: '',
         ...overrides,
     };
     window.electronAPI = api;

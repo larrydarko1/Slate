@@ -15,6 +15,8 @@ export default defineConfig({
             rollupOptions: {
                 input: {
                     index: resolve(__dirname, 'src/main/index.ts'),
+                    // Started by name from lib/csvWorker.ts, so the entry name is its file name.
+                    csvWorker: resolve(__dirname, 'src/main/workers/csv.ts'),
                 },
             },
         },

@@ -1,7 +1,7 @@
 /**
  * createMerge — cell merge and unmerge operations.
  * Owns: findMergedRegionAt, findMergeOrigin, isCellHiddenByMerge, merge/unmerge, growToMerges.
- * Does NOT own: cell access (useCells.ts), selection (helpers.ts).
+ * Does NOT own: cell access (cells.ts), selection (helpers.ts).
  */
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';

@@ -8,10 +8,7 @@ import { defineConfig } from '@larrydarko/lint-config/config';
  * under the cap the gate says so, because an entry left behind is a licence to
  * regrow to the old number.
  */
-const LENGTH_BASELINE: Record<string, number> = {
-    // 265 lines of script and a 245-line template: neither half is over on its own.
-    'src/renderer/components/SpreadsheetTable.vue': 510,
-};
+const LENGTH_BASELINE: Record<string, number> = {};
 
 /** Where the palettes live, shared by the two gates that read them. */
 const THEMES = {

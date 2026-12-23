@@ -1,5 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach } from 'vitest';
 
+import { dateToSerial, setDateLocale } from '@/renderer/composables/spreadsheet/engine/dates';
+import { setNumberLocale } from '@/renderer/composables/spreadsheet/engine/numbers';
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
 
 /**
@@ -20,6 +22,11 @@ describe('tables', () => {
         ss = useSpreadsheet();
         ss.addTable();
         id = firstTable(ss)!.id;
+    });
+
+    afterEach(() => {
+        setNumberLocale('');
+        setDateLocale('');
     });
 
     describe('CRUD', () => {
@@ -96,6 +103,124 @@ describe('tables', () => {
             ss.moveTable('nope', 1, 1);
             expect(firstTable(ss)!.x).toBe(x);
             expect(firstTable(ss)!.y).toBe(y);
+        });
+    });
+
+    describe('importing rows', () => {
+        function imported(ss: SpreadsheetState) {
+            return ss.tables.value[ss.tables.value.length - 1]!;
+        }
+
+        it('builds a table from the rows, its first row the header', () => {
+            ss.addImportedTable({
+                name: 'Sales',
+                rows: [
+                    ['Region', 'Total'],
+                    ['North', '10'],
+                ],
+                decimalMark: null,
+            });
+            const table = imported(ss);
+            expect(table.name).toBe('Sales');
+            expect(table.headerRows).toBe(1);
+            expect(table.columns).toHaveLength(2);
+            expect(table.rows.map((row) => row.map((cell) => cell.value))).toEqual([
+                ['Region', 'Total'],
+                ['North', 10],
+            ]);
+        });
+
+        it('reads each field as if typed, and keeps a formula as text', () => {
+            ss.addImportedTable({ name: 'Mixed', rows: [['12.5', 'TRUE', '', '=SUM(A1:A2)']], decimalMark: null });
+            expect(imported(ss).rows[0]!.map((cell) => [cell.cellType, cell.value, cell.formula])).toEqual([
+                ['float', 12.5, undefined],
+                ['boolean', 1, undefined],
+                ['empty', null, undefined],
+                ['text', '=SUM(A1:A2)', undefined],
+            ]);
+        });
+
+        it.each([
+            ['semicolon', ',', '1.234,5', 1234.5],
+            ['comma', '.', '1,234.5', 1234.5],
+        ] as const)(
+            'reads the numbers of a %s file by its convention, whatever the region',
+            (_, decimalMark, text, value) => {
+                setNumberLocale(decimalMark === ',' ? 'en-US' : 'it-IT');
+                ss.addImportedTable({ name: 'Prices', rows: [[text]], decimalMark });
+                expect(imported(ss).rows[0]![0]).toMatchObject({ cellType: 'float', value });
+            },
+        );
+
+        it('reads the numbers of a file whose separator says nothing in the region', () => {
+            setNumberLocale('it-IT');
+            ss.addImportedTable({ name: 'Prices', rows: [['1,5', '1.5']], decimalMark: null });
+            expect(imported(ss).rows[0]!.map((cell) => [cell.cellType, cell.value])).toEqual([
+                ['float', 1.5],
+                ['text', '1.5'],
+            ]);
+        });
+
+        it("reads a column's dates in the order one of them proves, whatever the region", () => {
+            setDateLocale('it-IT');
+            ss.addImportedTable({
+                name: 'Orders',
+                rows: [
+                    ['Shipped', 'Paid'],
+                    ['04/03/2026', '04/03/2026'],
+                    ['12/25/2026', '25/12/2026'],
+                ],
+                decimalMark: null,
+            });
+            expect(
+                imported(ss)
+                    .rows.slice(1)
+                    .map((row) => row.map((cell) => cell.value)),
+            ).toEqual([
+                [dateToSerial(2026, 4, 3), dateToSerial(2026, 3, 4)],
+                [dateToSerial(2026, 12, 25), dateToSerial(2026, 12, 25)],
+            ]);
+        });
+
+        it("reads a column's dates in the region's order when none of them proves one", () => {
+            setDateLocale('en-US');
+            ss.addImportedTable({ name: 'Orders', rows: [['04/03/2026']], decimalMark: null });
+            expect(imported(ss).rows[0]![0]).toMatchObject({ cellType: 'date', value: dateToSerial(2026, 4, 3) });
+        });
+
+        it('pads short rows with empty cells to the widest row', () => {
+            ss.addImportedTable({ name: 'Ragged', rows: [['a', 'b', 'c'], ['1']], decimalMark: null });
+            expect(imported(ss).rows[1]!.map((cell) => cell.cellType)).toEqual(['integer', 'empty', 'empty']);
+        });
+
+        it('stacks the table above the others', () => {
+            ss.addImportedTable({ name: 'Sales', rows: [['a']], decimalMark: null });
+            expect(imported(ss).zIndex).toBeGreaterThan(firstTable(ss)!.zIndex);
+        });
+
+        it('gives a name already taken, in any case, the next free number', () => {
+            ss.renameTable(id, 'sales');
+            ss.addImportedTable({ name: 'Sales', rows: [['a']], decimalMark: null });
+            ss.addImportedTable({ name: 'Sales', rows: [['a']], decimalMark: null });
+            expect(ss.tables.value.map((t) => t.name)).toEqual(['sales', 'Sales 2', 'Sales 3']);
+        });
+
+        it('names a table whose file had no name', () => {
+            ss.addImportedTable({ name: '  ', rows: [['a']], decimalMark: null });
+            expect(imported(ss).name).toBe('Imported');
+        });
+
+        it('resolves a formula that named the table before it existed', () => {
+            ss.setCellValue(id, 0, 0, '=Sales::A1');
+            ss.addImportedTable({ name: 'Sales', rows: [['42']], decimalMark: null });
+            expect(ss.getDisplayValue(id, 0, 0)).toBe('42');
+        });
+
+        it('is undone in one step', async () => {
+            ss.addImportedTable({ name: 'Sales', rows: [['a'], ['b']], decimalMark: null });
+            await Promise.resolve();
+            ss.undo();
+            expect(ss.tables.value.map((t) => t.name)).toEqual(['Table 1']);
         });
     });
 

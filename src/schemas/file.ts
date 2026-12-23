@@ -38,27 +38,8 @@ export type ConfirmDialogOptions = { message: string; detail?: string; confirmLa
  * replaces checked `path.basename(filePath)`, which cannot fail for traversal:
  * basename('../../etc/passwd.slate') is 'passwd.slate', a perfectly plain name.
  */
-export const FilePathSchema = z
-    .string({ error: 'File path must be a string' })
-    .min(1, { error: 'File path must not be empty' })
-    .refine((filePath) => filePath.endsWith(SLATE_EXTENSION), {
-        error: 'Only .slate files can be read or written',
-    })
-    .refine((filePath) => !segmentsOf(filePath).includes('..'), {
-        error: 'File path must not contain a traversal segment',
-    })
-    .refine((filePath) => isSafeFileName(lastSegmentOf(filePath)), {
-        error: 'File name must be a plain filename',
-    });
-
-/** Spreadsheet payloads are serialized JSON; the cap is a sanity bound, not a format rule. */
-const FileContentSchema = z
-    .string({ error: 'File content must be a string' })
-    .max(50_000_000, { error: 'File content is too large to write' });
-
-export const FileWriteArgsSchema = z.object({
-    filePath: FilePathSchema,
-    content: FileContentSchema,
+export const FilePathSchema = buildPathSchema((filePath) => filePath.endsWith(SLATE_EXTENSION), {
+    error: 'Only .slate files can be read or written',
 });
 
 /** Bounded so a renderer cannot hand the OS an unreadable wall of text. */
@@ -73,6 +54,38 @@ export const SaveDialogDefaultPathSchema = z.string().optional();
 
 /** The only extension Slate reads or writes. */
 export const SLATE_EXTENSION = '.slate';
+
+/** Spreadsheet payloads are serialized JSON; the cap is a sanity bound, not a format rule. */
+export const MAX_SLATE_CHARS = 50_000_000;
+
+const FileContentSchema = z
+    .string({ error: 'File content must be a string' })
+    .max(MAX_SLATE_CHARS, { error: 'File content is too large to write' });
+
+export const FileWriteArgsSchema = z.object({
+    filePath: FilePathSchema,
+    content: FileContentSchema,
+});
+
+/**
+ * A path the renderer may name, holding a file `hasExtension` accepts. Every kind of
+ * file Slate reads goes through this, so each gets the same traversal checks.
+ */
+export function buildPathSchema(
+    hasExtension: (filePath: string) => boolean,
+    { error }: { error: string },
+): z.ZodType<string> {
+    return z
+        .string({ error: 'File path must be a string' })
+        .min(1, { error: 'File path must not be empty' })
+        .refine(hasExtension, { error })
+        .refine((filePath) => !segmentsOf(filePath).includes('..'), {
+            error: 'File path must not contain a traversal segment',
+        })
+        .refine((filePath) => isSafeFileName(lastSegmentOf(filePath)), {
+            error: 'File name must be a plain filename',
+        });
+}
 
 /**
  * A plain filename: no directory separators, and not a traversal component.

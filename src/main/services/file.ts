@@ -1,8 +1,9 @@
 /**
  * file — IPC handlers for the save/open dialogs and spreadsheet file I/O.
- * Owns: dialog presentation (save, open, confirm), atomic writes, and reads of .slate documents.
- * Does NOT own: the wire vocabulary (@/schemas/file), window lifecycle
- * (main/index.ts), spreadsheet serialization (renderer).
+ * Owns: dialog presentation (save, open, confirm), atomic writes, reads of .slate documents,
+ * and reading a CSV file, picked for import or named by the renderer.
+ * Does NOT own: the wire vocabulary (@/schemas/file, @/schemas/csv), parsing CSV
+ * (main/lib/csv.ts), window lifecycle (main/index.ts), spreadsheet serialization (renderer).
  */
 import { opendirSync, renameSync, unlinkSync, writeFileSync } from 'fs';
 import fs from 'fs/promises';
@@ -10,9 +11,17 @@ import path from 'path';
 
 import { type BrowserWindow, dialog } from 'electron';
 
+import { readCsvInWorker } from '@/main/lib/csvWorker';
 import { ipcFailure } from '@/main/lib/errors';
 import type { IpcMain } from '@/main/lib/ipc';
 import { log } from '@/main/lib/logger';
+import {
+    type CsvImportResult,
+    type CsvReadResult,
+    CSV_EXTENSIONS,
+    CsvPathSchema,
+    MAX_IMPORT_BYTES,
+} from '@/schemas/csv';
 import {
     type FileReadResult,
     type FileWriteResult,
@@ -25,9 +34,16 @@ import {
     SLATE_EXTENSION,
 } from '@/schemas/file';
 
-const FILTERS = [
-    { name: 'Slate Spreadsheet', extensions: ['slate'] },
-    { name: 'All Files', extensions: ['*'] },
+const SLATE_FILTER = { name: 'Slate Spreadsheet', extensions: [SLATE_EXTENSION.slice(1)] };
+const CSV_FILTER = { name: 'CSV', extensions: CSV_EXTENSIONS.map((extension): string => extension.slice(1)) };
+// No All Files choice: it would only list files the handlers below refuse
+const SAVE_FILTERS = [SLATE_FILTER];
+const IMPORT_FILTERS = [CSV_FILTER];
+// First is the default, so a CSV is as easy to open as a .slate
+const OPEN_FILTERS = [
+    { name: 'Spreadsheets', extensions: [...SLATE_FILTER.extensions, ...CSV_FILTER.extensions] },
+    SLATE_FILTER,
+    CSV_FILTER,
 ];
 
 export function register(ipc: IpcMain, getWindows: () => BrowserWindow[]): void {
@@ -42,7 +58,7 @@ export function register(ipc: IpcMain, getWindows: () => BrowserWindow[]): void 
             return await dialog.showSaveDialog(win, {
                 title: 'Save Spreadsheet',
                 defaultPath: parsed.data ?? `Untitled${SLATE_EXTENSION}`,
-                filters: FILTERS,
+                filters: SAVE_FILTERS,
             });
         } catch {
             // A dialog that cannot open is indistinguishable from one the user
@@ -58,7 +74,7 @@ export function register(ipc: IpcMain, getWindows: () => BrowserWindow[]): void 
         try {
             return await dialog.showOpenDialog(win, {
                 title: 'Open Spreadsheet',
-                filters: FILTERS,
+                filters: OPEN_FILTERS,
                 properties: ['openFile'],
             });
         } catch {
@@ -129,6 +145,51 @@ export function register(ipc: IpcMain, getWindows: () => BrowserWindow[]): void 
             return ipcFailure('file file:read', err);
         }
     });
+
+    // No arguments: main picks, reads and parses the file, so the renderer never names a path.
+    ipc.handle('file:importCsv', async (): Promise<CsvImportResult> => {
+        const win = findMainWindow(getWindows());
+        if (win === null) return { success: true, imported: null };
+
+        try {
+            const picked = await dialog.showOpenDialog(win, {
+                title: 'Import CSV',
+                filters: IMPORT_FILTERS,
+                properties: ['openFile'],
+            });
+            const filePath = picked.filePaths[0];
+            if (picked.canceled || filePath === undefined) return { success: true, imported: null };
+            // A name typed into the dialog skips its filter, so the files Open accepts are checked here too
+            const parsed = CsvPathSchema.safeParse(filePath);
+            if (!parsed.success) return { success: false, error: 'INVALID_ARGUMENTS' };
+            return await readImport(parsed.data);
+        } catch (err) {
+            return ipcFailure('file file:importCsv', err);
+        }
+    });
+
+    // A CSV that reached the renderer from the Open dialog or the OS
+    ipc.handle('file:readCsv', async (_event, rawFilePath: unknown): Promise<CsvReadResult> => {
+        const parsed = CsvPathSchema.safeParse(rawFilePath);
+        if (!parsed.success) return { success: false, error: 'INVALID_ARGUMENTS' };
+
+        try {
+            return await readImport(parsed.data);
+        } catch (err) {
+            return ipcFailure('file file:readCsv', err);
+        }
+    });
+}
+
+/** The CSV at `filePath` as rows, named after the file. Throws when it cannot be read. */
+async function readImport(filePath: string): Promise<CsvReadResult> {
+    // Checked before reading, so an enormous file is never loaded into memory
+    if ((await fs.stat(filePath)).size > MAX_IMPORT_BYTES) return { success: false, error: 'TOO_LARGE' };
+    const parsed = await readCsvInWorker(await fs.readFile(filePath));
+    if (!parsed.success) return parsed;
+
+    const name = path.basename(filePath, path.extname(filePath));
+    return { success: true, imported: { name, rows: parsed.rows, decimalMark: parsed.decimalMark } };
 }
 
 // Listing is what TCC refuses without a folder grant, and unlike a probe file it

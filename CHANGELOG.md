@@ -7,9 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Import CSV, in the toolbar. Pick a `.csv`, `.tsv` or `.txt` file and it becomes a new table on the current canvas, named after the file (with a number added if a table already has that name), its first row the header. Commas, semicolons and tabs are recognised, and a quoted field may hold any of them or a line break. Each field is read as if it had been typed, so numbers, dates and TRUE or FALSE get their types, numbers by the file's own convention: 1,234.5 in a comma-separated file, 1.234,5 in a semicolon-separated one, as spreadsheets in Italy, Germany or France save them, whatever region the computer is set to. Dates are read day-first or month-first by their column: one date such as 25/12/2026, which can only be day-first, settles the whole column, and the computer's region decides when no date in it does. A field starting with `=` stays text rather than becoming a formula. One undo removes the table. A file over 20 MB or 250,000 cells, an empty file, or one with a quoted field that is never closed is refused with the reason. A file saved as UTF-8 or UTF-16 is read as such, and any other file as Windows-1252, the encoding Excel on Windows uses, so accented letters, curly quotes and € come through.
+- A CSV can be opened like a Slate file: from Open (Ctrl+O), by double-clicking it, or with Open with. It opens as a new, unsaved document holding the file as one table, and the first save offers a `.slate` file of the same name beside it, so the CSV itself is never overwritten. Slate is listed under Open with for `.csv` and `.tsv` files, without making itself their default app.
+- Dates can be typed or imported with the month named, in English or the computer's language (4 March 2026, March 4, 2026, 4 marzo 2026, 4-Mar-26), with Japanese, Chinese or Korean labels (2026年3月4日), or with a two-digit year (04/03/26), read as Excel reads it: 00 to 29 as 2000 to 2029, 30 to 99 as 1930 to 1999.
+
 ### Changed
 
+- Large tables stay quick. A table draws only the rows on screen, plus a few either side, so one of thousands of imported rows pans and zooms as smoothly as a small one. A screen reader still reads each row by its real number and the table's full row count, not by its place among the rows drawn.
+- Undo keeps fewer steps for a very large document. It still goes back up to 100 steps, but once those steps take more than 256 MB of memory the oldest are dropped, so editing a table of hundreds of thousands of cells cannot run Slate out of memory. The latest step is always kept.
+- Moving the active cell with the arrow keys, Tab or Enter past the top or bottom of the window pans the canvas to keep it in view.
 - The release schedule in the README says what happens when a quarter has nothing new: there is no release, rather than one with nothing in it.
+- The Open and Save dialogs no longer offer All Files. It only listed files Slate would refuse to open or save, so each dialog now shows just the files it can use.
+
+### Fixed
+
+- Opening a file, from Open or by double-clicking it, now asks first when the current document has unsaved changes. It used to replace the document and lose them without a word.
+- A new window no longer says "Unsaved changes" before anything is done in it, and New only asks for confirmation when there is something unsaved to lose.
+- A row whose cells are all empty is as tall as the rows around it. It used to be 1 px shorter.
+- A file handed to Slate as a link (`file:///home/you/Q1%20book.slate`), as some Linux file managers do when a file is double-clicked, now opens. Only a plain path used to work.
+- A workbook too large to save now says so, and that the limit is 50 MB. It used to say Slate could only read and write .slate files.
+- Decimals follow the region the computer is set to. Where a decimal is written with a comma, as in Italy, Germany or France, typing or pasting 1,5 now gives the number 1.5 instead of text, 12,5% a percent, and decimals show and edit as 1,5. Numbers grouped in thousands, such as 1,234,567 in the US or 1.234.567 in Italy, are numbers too, and so are numbers grouped the way India writes them, such as 1,23,456. Euro and dollar amounts keep their own convention everywhere, and a saved file opens with the same values in any region.
+- Opening a cell to edit it and pressing Enter no longer changes its type. A $12.50 came back as a plain 12.5, 50% as 0.5, TRUE as 1 and 2.0 as 2.
 
 ## [2.1.0] - 2026-11-17
 

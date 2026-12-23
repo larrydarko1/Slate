@@ -1,12 +1,16 @@
-import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
+import { assert, describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 
 import { notify } from '@/renderer/composables/ui/useNotifications';
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
+import { MAX_IMPORT_BYTES, MAX_IMPORT_CELLS } from '@/schemas/csv';
+import { FileWriteArgsSchema, MAX_SLATE_CHARS } from '@/schemas/file';
 import { stubElectronApi as stubApi } from '@test-utils';
 
 // The bridge is the whole external surface of this module, so it is stubbed rather
 // than mocked at the import boundary: every path here is "what did the composable
 // ask Electron to do, and what did it do with the answer".
+
+const JOBS_CSV = { name: 'Jobs', rows: [['Company'], ['Klarna']], decimalMark: '.' } as const;
 
 const JOBS_FILE = JSON.stringify({
     version: '2.0',
@@ -123,6 +127,23 @@ describe('fileOps', () => {
             expect(notifyError).toHaveBeenCalledWith('The file could not be saved. There is not enough disk space.');
         });
 
+        it('says a workbook is too large to save, and keeps it unsaved', async () => {
+            // Backslashes double when written as JSON, so this table outgrows the cap
+            const api = stubApi({
+                importCsv: vi.fn().mockResolvedValue({
+                    success: true,
+                    imported: { name: 'Paths', rows: [['\\'.repeat(MAX_SLATE_CHARS / 2 + 1)]], decimalMark: '.' },
+                }),
+            });
+            await ss.importCsv();
+            expect(await ss.saveFile('/tmp/book.slate')).toBe(false);
+            expect(api.writeFile).not.toHaveBeenCalled();
+            expect(notifyError).toHaveBeenCalledWith(
+                'The file could not be saved. Slate saves files of up to 50 MB; delete some rows or tables, then save again.',
+            );
+            expect(ss.isDirty.value).toBe(true);
+        });
+
         it('refuses outside Electron', async () => {
             delete window.electronAPI;
             expect(await ss.saveFile()).toBe(false);
@@ -166,6 +187,34 @@ describe('fileOps', () => {
             });
             expect(await ss.openFile()).toBe(false);
             expect(api.readFile).not.toHaveBeenCalled();
+        });
+
+        it('asks before throwing away unsaved changes, and keeps them when told no', async () => {
+            const api = stubApi({ showConfirmDialog: vi.fn().mockResolvedValue(false) });
+            ss.addTable();
+            expect(await ss.loadFileFromPath('/tmp/Q1 book.slate')).toBe(false);
+            expect(api.showConfirmDialog).toHaveBeenCalledWith({
+                message: 'Open "Q1 book.slate"?',
+                detail: 'Your unsaved changes will be lost.',
+                confirmLabel: 'Open Without Saving',
+            });
+            expect(api.readFile).not.toHaveBeenCalled();
+            expect(ss.tables.value).toHaveLength(1);
+            expect(ss.isDirty.value).toBe(true);
+        });
+
+        it('opens once the user agrees to lose the changes', async () => {
+            const api = stubApi({ readFile: vi.fn().mockResolvedValue({ success: true, content: JOBS_FILE }) });
+            ss.addTable();
+            expect(await ss.loadFileFromPath('C:\\Data\\book.slate')).toBe(true);
+            expect(vi.mocked(api.showConfirmDialog).mock.calls[0]![0].message).toBe('Open "book.slate"?');
+            expect(ss.tables.value.map((t) => t.name)).toEqual(['Jobs']);
+        });
+
+        it('opens without asking when nothing is unsaved', async () => {
+            const api = stubApi({ readFile: vi.fn().mockResolvedValue({ success: true, content: JOBS_FILE }) });
+            expect(await ss.loadFileFromPath('/tmp/book.slate')).toBe(true);
+            expect(api.showConfirmDialog).not.toHaveBeenCalled();
         });
 
         it('tells the user why a read failed', async () => {
@@ -277,6 +326,74 @@ describe('fileOps', () => {
                 expect(ss.canvasOffset.value).toStrictEqual({ x: 20, y: 10 });
                 expect(ss.canvasZoom.value).toBe(0.76);
             });
+        });
+    });
+
+    describe('opening a CSV', () => {
+        it('opens it as a new, unsaved document holding one table', async () => {
+            const api = stubApi({ readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }) });
+            ss.addTable();
+            expect(await ss.loadFileFromPath('/data/jobs.csv')).toBe(true);
+            expect(api.readCsv).toHaveBeenCalledWith('/data/jobs.csv');
+            expect(api.readFile).not.toHaveBeenCalled();
+            expect(ss.canvases.value).toHaveLength(1);
+            expect(ss.tables.value.map((t) => t.name)).toEqual(['Jobs']);
+            expect(ss.currentFilePath.value).toBeNull();
+            expect(ss.isDirty.value).toBe(true);
+            expect(ss.canUndo.value).toBe(false);
+        });
+
+        it('opens one the dialog picked', async () => {
+            const api = stubApi({
+                showOpenDialog: vi.fn().mockResolvedValue({ canceled: false, filePaths: ['/data/JOBS.TSV'] }),
+                readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }),
+            });
+            expect(await ss.openFile()).toBe(true);
+            expect(api.readCsv).toHaveBeenCalledWith('/data/JOBS.TSV');
+        });
+
+        it('offers to save it beside the CSV as a .slate, never over it', async () => {
+            const api = stubApi({ readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }) });
+            await ss.loadFileFromPath('/data/jobs.2026.csv');
+            await ss.saveFile();
+            expect(api.showSaveDialog).toHaveBeenCalledWith('/data/jobs.2026.slate');
+            expect(api.writeFile).toHaveBeenCalledWith('/tmp/book.slate', expect.any(String));
+        });
+
+        it('offers the same place to Save As', async () => {
+            const api = stubApi({ readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }) });
+            await ss.loadFileFromPath('/data/jobs.csv');
+            await ss.saveAsFile();
+            expect(api.showSaveDialog).toHaveBeenCalledWith('/data/jobs.slate');
+        });
+
+        it('forgets that place once a new document starts', async () => {
+            const api = stubApi({ readCsv: vi.fn().mockResolvedValue({ success: true, imported: JOBS_CSV }) });
+            await ss.loadFileFromPath('/data/jobs.csv');
+            ss.newFile();
+            await ss.saveFile();
+            expect(api.showSaveDialog).toHaveBeenCalledWith(undefined);
+        });
+
+        it('asks before it replaces unsaved changes, like any other file', async () => {
+            const api = stubApi({
+                showOpenDialog: vi.fn().mockResolvedValue({ canceled: false, filePaths: ['/data/jobs.csv'] }),
+                showConfirmDialog: vi.fn().mockResolvedValue(false),
+            });
+            ss.addTable();
+            expect(await ss.openFile()).toBe(false);
+            expect(api.readCsv).not.toHaveBeenCalled();
+            expect(ss.tables.value).toHaveLength(1);
+        });
+
+        it('says why it could not be opened, and keeps the document that was open', async () => {
+            stubApi({ readCsv: vi.fn().mockResolvedValue({ success: false, error: 'MALFORMED' }) });
+            ss.addTable();
+            expect(await ss.loadFileFromPath('/data/broken.csv')).toBe(false);
+            expect(notifyError).toHaveBeenCalledWith(
+                'The file could not be opened. It has a quoted field that is never closed.',
+            );
+            expect(ss.tables.value).toHaveLength(1);
         });
     });
 
@@ -411,6 +528,60 @@ describe('fileOps', () => {
                 ],
             });
             expect(ss.charts.value[0]!.dataSource?.labelRef?.refString).toBe('X::A1');
+        });
+    });
+
+    describe('importing a CSV', () => {
+        it('adds the picked file as a table', async () => {
+            stubApi({
+                importCsv: vi.fn().mockResolvedValue({
+                    success: true,
+                    imported: { name: 'Jobs', rows: [['Company'], ['Klarna']], decimalMark: '.' },
+                }),
+            });
+            expect(await ss.importCsv()).toBe(true);
+            expect(ss.tables.value.map((t) => t.name)).toEqual(['Jobs']);
+            expect(notifyError).not.toHaveBeenCalled();
+        });
+
+        it('does nothing when the dialog is dismissed', async () => {
+            stubApi();
+            expect(await ss.importCsv()).toBe(false);
+            expect(ss.tables.value).toHaveLength(0);
+            expect(notifyError).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['TOO_LARGE', 'Slate imports CSV files of up to 250,000 cells and 20 MB.'],
+            ['MALFORMED', 'It has a quoted field that is never closed.'],
+            ['EMPTY', 'The file is empty.'],
+            ['ACCESS_DENIED', 'Slate does not have permission to use that file.'],
+        ] as const)('says why a %s file was not imported', async (error, reason) => {
+            stubApi({ importCsv: vi.fn().mockResolvedValue({ success: false, error }) });
+            expect(await ss.importCsv()).toBe(false);
+            expect(notifyError).toHaveBeenCalledWith(`The file could not be imported. ${reason}`);
+            expect(ss.tables.value).toHaveLength(0);
+        });
+
+        it('saves the largest import the limits let through', async () => {
+            // Every cell as long as the byte cap allows, less one byte for its separator
+            const cell = 'x'.repeat(MAX_IMPORT_BYTES / MAX_IMPORT_CELLS - 1);
+            const rows = Array.from({ length: MAX_IMPORT_CELLS / 5 }, () => Array.from({ length: 5 }, () => cell));
+            const api = stubApi({
+                importCsv: vi
+                    .fn()
+                    .mockResolvedValue({ success: true, imported: { name: 'Big', rows, decimalMark: '.' } }),
+            });
+            expect(await ss.importCsv()).toBe(true);
+            expect(await ss.saveFile('/tmp/book.slate')).toBe(true);
+            const content = vi.mocked(api.writeFile).mock.calls[0]?.[1];
+            assert.isString(content);
+            expect(FileWriteArgsSchema.safeParse({ filePath: '/tmp/book.slate', content }).success).toBe(true);
+        });
+
+        it('needs the desktop app', async () => {
+            expect(await ss.importCsv()).toBe(false);
+            expect(notifyError).toHaveBeenCalledWith('Opening and saving files needs the desktop app.');
         });
     });
 

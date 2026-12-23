@@ -10,7 +10,7 @@ const CELL = 20;
 /** The composable ignores movement under 5px, so a drag has to clear it. */
 const THRESHOLD = 5;
 
-function buildGrid(cols: number, rows: number): HTMLElement {
+function buildGrid(cols: number, rows: number, firstRow = 0): HTMLElement {
     const root = document.createElement('div');
     const wrapper = document.createElement('div');
     wrapper.className = 'table-grid-wrapper';
@@ -25,8 +25,11 @@ function buildGrid(cols: number, rows: number): HTMLElement {
     }
     thead.appendChild(headRow);
     const tbody = document.createElement('tbody');
-    for (let ri = 0; ri < rows; ri++) {
+    // A windowed table draws a spacer, not rows, above its first drawn row
+    if (firstRow > 0) tbody.appendChild(document.createElement('tr'));
+    for (let ri = firstRow; ri < firstRow + rows; ri++) {
         const tr = document.createElement('tr');
+        tr.dataset['row'] = String(ri);
         tr.getBoundingClientRect = () => rect({ top: ri * CELL, bottom: (ri + 1) * CELL, height: CELL });
         tbody.appendChild(tr);
     }
@@ -128,6 +131,29 @@ describe('useRowColReorder', () => {
             reorder.onRowHeaderMouseDown(0, down());
             expect(reorder.reorderRowState.value).toMatchObject({ fromStart: 0, fromEnd: 1 });
         });
+
+        it('marks the dragged row and the row it drops after', () => {
+            reorder.onRowHeaderMouseDown(0, down());
+            mouse('mousemove', 0, CELL * 2 + 1);
+            expect(reorder.rowReorderClass(0)).toEqual({
+                'reorder-row-source': true,
+                'reorder-row-drop-before': false,
+                'reorder-row-drop-after': false,
+            });
+            expect(reorder.rowReorderClass(2)).toMatchObject({ 'reorder-row-drop-after': true });
+            mouse('mouseup', 0, 0);
+        });
+
+        it('marks the row a dragged row drops before', () => {
+            reorder.onRowHeaderMouseDown(3, down({ clientY: CELL * 3 }));
+            mouse('mousemove', 0, CELL + 1);
+            expect(reorder.rowReorderClass(1)).toMatchObject({ 'reorder-row-drop-before': true });
+            mouse('mouseup', 0, 0);
+        });
+
+        it('marks no row while no drag is armed', () => {
+            expect(Object.values(reorder.rowReorderClass(0))).toEqual([false, false, false]);
+        });
     });
 
     describe('column headers', () => {
@@ -166,6 +192,21 @@ describe('useRowColReorder', () => {
             reorder.onColHeaderMouseDown(2, down({ button: 2 }));
             expect(ss.selectionRange.value).toMatchObject({ startCol: 1, endCol: 3 });
         });
+
+        it('marks the dragged column and the columns it drops beside', () => {
+            reorder.onColHeaderMouseDown(0, down());
+            mouse('mousemove', CELL * 2 + 1, 0);
+            expect(reorder.colReorderClass(0)).toMatchObject({ 'reorder-source': true });
+            expect(reorder.colReorderClass(2)).toMatchObject({
+                'reorder-drop-after': true,
+                'reorder-drop-before': false,
+            });
+            mouse('mouseup', 0, 0);
+            reorder.onColHeaderMouseDown(3, down({ clientX: CELL * 3 }));
+            mouse('mousemove', CELL + 1, 0);
+            expect(reorder.colReorderClass(1)).toMatchObject({ 'reorder-drop-before': true });
+            mouse('mouseup', 0, 0);
+        });
     });
 
     describe('with no grid mounted', () => {
@@ -174,6 +215,21 @@ describe('useRowColReorder', () => {
             detached.onRowHeaderMouseDown(0, down());
             expect(() => mouse('mousemove', 0, CELL * 3)).not.toThrow();
             mouse('mouseup', 0, 0);
+        });
+    });
+
+    describe('a table drawn from row 30', () => {
+        beforeEach(() => {
+            while (table.value.rows.length < 40) ss.addRow(id);
+            ss.setCellValue(id, 0, 30, 'r30');
+            reorder = useRowColReorder(table, ss, ref(buildGrid(5, 8, 30)));
+        });
+
+        it('drops the row at the row under the pointer', () => {
+            reorder.onRowHeaderMouseDown(30, down({ clientY: CELL * 30 }));
+            mouse('mousemove', 0, CELL * 32 + 1);
+            mouse('mouseup', 0, CELL * 32 + 1);
+            expect(ss.getDisplayValue(id, 0, 32)).toBe('r30');
         });
     });
 });

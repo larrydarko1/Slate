@@ -1,7 +1,7 @@
 /**
  * useCellMove — press and hold the selection to lift it, then drag to move it.
  * Owns: the hold timer, the lifted state, the drop target and its preview.
- * Does NOT own: the move itself (ss.moveCells), plain selection (SpreadsheetTable).
+ * Does NOT own: the move itself (ss.moveCells), plain selection (useCellPointer).
  *
  * The gesture is the one Numbers uses. A press on the selection waits: let go
  * and it was a click; move to another cell first and it was the start of a new

@@ -31,7 +31,7 @@ describe('SpreadsheetTable', () => {
     describe('the grid', () => {
         it('renders a header per column and a row per row', () => {
             expect(wrapper.findAll('.col-header')).toHaveLength(5);
-            expect(wrapper.findAll('.row-header')).toHaveLength(8);
+            expect(wrapper.findAll('tr[data-row]')).toHaveLength(8);
         });
 
         it('labels columns in letters and rows in numbers', () => {
@@ -522,6 +522,65 @@ describe('SpreadsheetTable', () => {
             await field('Minimum').trigger('mousedown');
             expect(ss.activeCell.value).toMatchObject({ col: 0, row: 0 });
             expect(panel().exists()).toBe(true);
+        });
+    });
+
+    describe('a table of a thousand rows', () => {
+        beforeEach(() => {
+            wrapper.unmount();
+            ss = useSpreadsheet();
+            ss.addImportedTable({
+                name: 'Big',
+                rows: Array.from({ length: 1000 }, (_, ri) => [`r${ri}`]),
+                decimalMark: null,
+            });
+            id = ss.tables.value[0]!.id;
+            ss.moveTable(id, 0, 0);
+            wrapper = mountTable();
+        });
+
+        it('draws only the rows on screen, and a spacer for the rest', () => {
+            expect(wrapper.findAll('tr[data-row]')).toHaveLength(38);
+            const spacers = wrapper.findAll('.row-spacer');
+            expect(spacers).toHaveLength(1);
+            expect(spacers[0]!.attributes('style')).toContain('height: 25012px');
+        });
+
+        it('draws the rows a pan brings on screen', async () => {
+            ss.canvasOffset.value = { x: 0, y: -2600 };
+            await wrapper.vm.$nextTick();
+            expect(wrapper.findAll('.row-header')[0]!.text()).toBe('88');
+            expect(wrapper.findAll('.row-spacer')).toHaveLength(2);
+        });
+
+        it('draws the whole of a merge the window edge would cut', async () => {
+            ss.mergeCells(id, 0, 80, 0, 90);
+            ss.canvasOffset.value = { x: 0, y: -2600 };
+            await wrapper.vm.$nextTick();
+            expect(wrapper.findAll('.row-header')[0]!.text()).toBe('81');
+            expect(wrapper.find('[data-row="80"] .cell').attributes('rowspan')).toBe('11');
+        });
+
+        it('tells screen readers the whole table has a thousand rows and a header', () => {
+            expect(wrapper.find('table').attributes('aria-rowcount')).toBe('1001');
+            expect(wrapper.find('thead tr').attributes('aria-rowindex')).toBe('1');
+        });
+
+        it('numbers a drawn row by its place in the table, not on screen', async () => {
+            ss.canvasOffset.value = { x: 0, y: -2600 };
+            await wrapper.vm.$nextTick();
+            const firstDrawn = wrapper.find('[data-row]');
+            expect(firstDrawn.find('.row-header').text()).toBe('88');
+            expect(firstDrawn.attributes('aria-rowindex')).toBe('89');
+        });
+
+        it('keeps the spacers and the add-row handle out of the row count', async () => {
+            ss.canvasOffset.value = { x: 0, y: -2600 };
+            await wrapper.vm.$nextTick();
+            const notRows = wrapper.findAll('tbody tr:not([data-row])');
+            // Two spacers, the column's two widest cells and the add-row handle
+            expect(notRows).toHaveLength(5);
+            for (const tr of notRows) expect(tr.attributes('role')).toBe('presentation');
         });
     });
 });

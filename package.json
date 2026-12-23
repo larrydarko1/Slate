@@ -46,6 +46,7 @@
     "dependencies": {
         "chart.js": "^4.6.1",
         "electron-log": "^5.4.4",
+        "papaparse": "^5.7.2",
         "vue": "^3.5.44",
         "vue-chartjs": "^5.3.4",
         "zod": "^4.6.7"
@@ -53,6 +54,7 @@
     "devDependencies": {
         "@larrydarko/lint-config": "^0.5.0",
         "@types/node": "^24.19.2",
+        "@types/papaparse": "^5.5.3",
         "@vitejs/plugin-vue": "^6.0.10",
         "@vitest/coverage-v8": "^5.0.5",
         "@vue/test-utils": "^2.5.1",
@@ -92,6 +94,15 @@
                 "mimeType": "application/x-slate",
                 "role": "Editor",
                 "icon": "build/slate"
+            },
+            {
+                "ext": [
+                    "csv",
+                    "tsv"
+                ],
+                "name": "CSV",
+                "role": "Viewer",
+                "rank": "Alternate"
             }
         ],
         "files": [
@@ -148,6 +159,10 @@
                 "tar.gz"
             ],
             "category": "Office",
+            "mimeTypes": [
+                "text/csv",
+                "text/tab-separated-values"
+            ],
             "maintainer": "Lorenzo Mazzola",
             "vendor": "Lorenzo Mazzola",
             "synopsis": "A free, canvas-based spreadsheet app. Tables, charts and text boxes on an infinite canvas, saved as local .slate files.",

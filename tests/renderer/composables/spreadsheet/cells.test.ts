@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach } from 'vitest';
 
 import { dateToSerial, formatDate } from '@/renderer/composables/spreadsheet/engine/dates';
+import { setNumberLocale } from '@/renderer/composables/spreadsheet/engine/numbers';
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
 
 describe('cells', () => {
@@ -95,20 +96,62 @@ describe('cells', () => {
             expect(ss.getCellType('nope', 0, 0)).toBe('empty');
         });
 
-        /**
-         * Records what actually happens, and it is not what setCellValue reads
-         * like. detectType('TRUE') returns type 'boolean' WITH numericValue 1,
-         * and the numeric branch is tested first — so the 'boolean' branch below
-         * it never runs and the cell stores 1. Display is unaffected
-         * (formatCellDisplay renders a boolean-typed 1 as TRUE), but the raw
-         * value the formula bar shows is '1'.
-         */
-        it('stores a boolean as its numeric form', () => {
+        it('stores a boolean as its numeric form, and edits it as TRUE', () => {
             ss.setCellValue(id, 0, 0, 'TRUE');
             expect(ss.findCell(id, 0, 0)?.value).toBe(1);
             expect(ss.getCellType(id, 0, 0)).toBe('boolean');
             expect(ss.getDisplayValue(id, 0, 0)).toBe('TRUE');
-            expect(ss.getRawValue(id, 0, 0)).toBe('1');
+            expect(ss.getRawValue(id, 0, 0)).toBe('TRUE');
+        });
+    });
+
+    describe('editing a cell and leaving it unchanged', () => {
+        it.each([
+            ['$12.50', '$12.5', 'currency_usd'],
+            ['-$3.25', '-$3.25', 'currency_usd'],
+            ['€1.234,56', '€1234,56', 'currency_eur'],
+            ['-€12,50', '-€12,5', 'currency_eur'],
+            ['50%', '50%', 'percent'],
+            ['7%', '7%', 'percent'],
+            ['12.5%', '12.5%', 'percent'],
+            ['TRUE', 'TRUE', 'boolean'],
+            ['FALSE', 'FALSE', 'boolean'],
+            ['2.0', '2.0', 'float'],
+            ['-0.25', '-0.25', 'float'],
+            ['0.0000001', '0.0000001', 'float'],
+            ['42', '42', 'integer'],
+            ['1000000000000000000000', '1000000000000000000000', 'integer'],
+        ])('edits %s as %s and keeps it a %s', (typed, editText, cellType) => {
+            ss.setCellValue(id, 0, 0, typed);
+            const before = ss.findCell(id, 0, 0)?.value;
+            expect(ss.getRawValue(id, 0, 0)).toBe(editText);
+
+            ss.setCellValue(id, 0, 0, editText);
+            expect(ss.findCell(id, 0, 0)).toMatchObject({ value: before, cellType });
+        });
+
+        describe('where the decimal mark is a comma', () => {
+            afterEach(() => {
+                setNumberLocale('');
+            });
+
+            it.each([
+                ['2,0', '2,0', 'float'],
+                ['-0,25', '-0,25', 'float'],
+                ['1.234,5', '1234,5', 'float'],
+                ['12,5%', '12,5%', 'percent'],
+                ['1.234', '1234', 'integer'],
+                ['$12.50', '$12.5', 'currency_usd'],
+                ['€1.234,56', '€1234,56', 'currency_eur'],
+            ])('edits %s as %s and keeps it a %s', (typed, editText, cellType) => {
+                setNumberLocale('it-IT');
+                ss.setCellValue(id, 0, 0, typed);
+                const before = ss.findCell(id, 0, 0)?.value;
+                expect(ss.getRawValue(id, 0, 0)).toBe(editText);
+
+                ss.setCellValue(id, 0, 0, editText);
+                expect(ss.findCell(id, 0, 0)).toMatchObject({ value: before, cellType });
+            });
         });
     });
 
@@ -186,6 +229,13 @@ describe('cells', () => {
             ss.setCellType(id, 0, 0, 'text');
             ss.setCellType(id, 0, 0, 'date');
             expect(ss.findCell(id, 0, 0)).toMatchObject({ value: dateToSerial(2026, 3, 4), cellType: 'date' });
+        });
+
+        it("reads a number grouped India's way out of text retyped as an integer", () => {
+            ss.setCellValue(id, 0, 0, '1,23,456');
+            ss.setCellType(id, 0, 0, 'text');
+            ss.setCellType(id, 0, 0, 'integer');
+            expect(ss.findCell(id, 0, 0)).toMatchObject({ value: 123_456, cellType: 'integer' });
         });
 
         it('leaves text with no number in it as text when given a numeric type', () => {

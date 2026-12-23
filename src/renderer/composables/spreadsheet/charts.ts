@@ -2,8 +2,9 @@
  * createCharts — chart CRUD, data selection (Apple Numbers–style), and reference resolution.
  * Owns: addChart, removeChart, moveChart, resizeChart, updateChart, selectChart,
  * chart data selection mode, ref building/resolving/highlighting.
- * Does NOT own: cell access (useCells.ts), formula engine (useFormulaEngine.ts).
+ * Does NOT own: cell access (cells.ts), formula engine (formulaEngine.ts).
  */
+import { toShownType } from '@/renderer/composables/spreadsheet/cells';
 import { formatCellDisplay } from '@/renderer/composables/spreadsheet/engine/cellTypes';
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
@@ -309,8 +310,7 @@ export function createCharts(state: SpreadsheetCoreState, deps: ChartsDeps): Spr
         return cellsFromRefString(refString).map((cell): string => {
             const value = chartCellValue(cell);
             if (cell === undefined || value === null) return '';
-            const type = cell.formula !== undefined ? (cell.computedType ?? cell.cellType) : cell.cellType;
-            return formatCellDisplay(value, type, cell.format?.decimalPlaces);
+            return formatCellDisplay(value, toShownType(cell), cell.format?.decimalPlaces);
         });
     }
 

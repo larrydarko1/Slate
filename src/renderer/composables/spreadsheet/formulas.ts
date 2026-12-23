@@ -1,7 +1,7 @@
 /**
  * createFormulas — formula editing mode, token parsing, highlights, and cell reference insertion.
  * Owns: toggleFormulaMode, insertCellReference, getFormulaTokens, getFormulaHighlights.
- * Does NOT own: recalculation (useFormulaEngine.ts), cell access (useCells.ts).
+ * Does NOT own: recalculation (formulaEngine.ts), cell access (cells.ts).
  */
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';

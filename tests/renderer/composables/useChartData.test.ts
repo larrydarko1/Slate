@@ -1,7 +1,8 @@
 import { mount } from '@vue/test-utils';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach } from 'vitest';
 import { defineComponent, ref, type Ref } from 'vue';
 
+import { setNumberLocale } from '@/renderer/composables/spreadsheet/engine/numbers';
 import { useChartData, type ChartRendering } from '@/renderer/composables/useChartData';
 import { useSpreadsheet, type SpreadsheetState } from '@/renderer/composables/useSpreadsheet';
 import { type ChartObject, CHART_TYPES } from '@/renderer/types/spreadsheet';
@@ -52,6 +53,10 @@ describe('useChartData', () => {
         }
         ss.addChart();
         chart = ref(ss.charts.value[0]!);
+    });
+
+    afterEach(() => {
+        setNumberLocale('');
     });
 
     function withRefs(type: ChartType = 'bar', useHeader = true): void {
@@ -215,6 +220,15 @@ describe('useChartData', () => {
         it('gives a radar a single radial scale', () => {
             withRefs('radar');
             expect(Object.keys(mountWith(chart, ss).api.chartOptions.value.scales ?? {})).toEqual(['r']);
+        });
+
+        it('writes its numbers in the region numbers are typed in', () => {
+            setNumberLocale('it-IT');
+            expect(mountWith(chart, ss).api.chartOptions.value.locale).toBe('it-IT');
+        });
+
+        it("leaves Chart.js its own locale when the system's is not known", () => {
+            expect(mountWith(chart, ss).api.chartOptions.value).not.toHaveProperty('locale');
         });
 
         it('makes the scatter x axis linear', () => {

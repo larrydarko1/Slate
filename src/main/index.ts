@@ -4,12 +4,11 @@
  * Does NOT own: file I/O (src/main/services/file.ts), external URLs
  * (src/main/services/shell.ts), spreadsheet logic (src/renderer).
  * IPC handler ownership:
- *   file-service → dialog:save, dialog:open, dialog:confirm, file:write, file:read
+ *   file-service → dialog:save, dialog:open, dialog:confirm, file:write, file:read, file:importCsv, file:readCsv
  *   shell-service → shell:openExternal
  *   log-service → log:error
  */
 
-import { existsSync } from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 
@@ -18,6 +17,7 @@ import { app, BrowserWindow, ipcMain, Menu, screen } from 'electron';
 import { config } from '@/main/lib/config';
 import { regionalLocale } from '@/main/lib/locale';
 import { log } from '@/main/lib/logger';
+import { findOpenableFile } from '@/main/lib/openableFile';
 import * as fileService from '@/main/services/file';
 import * as logService from '@/main/services/log';
 import * as shellService from '@/main/services/shell';
@@ -28,8 +28,8 @@ let mainWindow: BrowserWindow | null = null;
 let mainWindowReady = false;
 let fileToOpen: string | null = null;
 
-// The file a .slate double-click asked for, if the OS named one at launch.
-const cliFile = process.argv.find((arg) => arg.endsWith('.slate') && existsSync(arg));
+// The file a double-click or Open with asked for, if the OS named one at launch.
+const cliFile = findOpenableFile(process.argv);
 
 // Taken before anything else runs: a second launch has to find the lock already
 // held, or both processes go on to open a window.
@@ -58,7 +58,7 @@ function createWindow(): void {
             sandbox: true,
             spellcheck: true,
             // Read by the preload: the renderer cannot see the system's region.
-            additionalArguments: [`--date-locale=${regionalLocale(app.getSystemLocale())}`],
+            additionalArguments: [`--locale=${regionalLocale(app.getSystemLocale())}`],
         },
         backgroundColor: '#1a1a1a',
         title: '',
@@ -187,9 +187,9 @@ app.on('open-file', (event, filePath) => {
     openFile(filePath);
 });
 
-// ─── Linux: Check CLI args for .slate file ───────────────────────────────────
+// ─── Linux: Check CLI args for a file to open ────────────────────────────────
 
-if (cliFile !== undefined) fileToOpen = cliFile;
+if (cliFile !== null) fileToOpen = cliFile;
 
 // ─── Single-instance lock ────────────────────────────────────────────────────
 
@@ -197,8 +197,8 @@ if (!gotLock) {
     app.quit();
 } else {
     app.on('second-instance', (_event, argv) => {
-        const file = argv.find((arg) => arg.endsWith('.slate') && existsSync(arg));
-        if (file !== undefined) openFile(file);
+        const file = findOpenableFile(argv);
+        if (file !== null) openFile(file);
     });
 
     void app.whenReady().then(() => {

@@ -1,7 +1,7 @@
 /**
  * createCells — cell access, value setting, formatting, type management, and notes.
  * Owns: findCell, setCellValue, display/raw values, type/format ops, cell notes.
- * Does NOT own: editing state (useEditing.ts), selection (useSelection.ts).
+ * Does NOT own: editing state (editing.ts), selection (selection.ts).
  */
 import {
     findControlValue,
@@ -9,15 +9,15 @@ import {
     isControlType,
     limitsOf,
 } from '@/renderer/composables/spreadsheet/controls';
-import type { CellDataType } from '@/renderer/composables/spreadsheet/engine/cellTypes';
+import type { CellDataType, DetectOptions } from '@/renderer/composables/spreadsheet/engine/cellTypes';
 import {
     detectType,
     formatCellDisplay,
+    formatEditText,
     getTypeAlignment,
     isCheckedValue,
     isNumericType,
 } from '@/renderer/composables/spreadsheet/engine/cellTypes';
-import { formatDate } from '@/renderer/composables/spreadsheet/engine/dates';
 import type { SpreadsheetHelpers } from '@/renderer/composables/spreadsheet/helpers';
 import type { SpreadsheetCoreState } from '@/renderer/composables/spreadsheet/state';
 import type { Cell, CellFormat, CellFormatUpdate } from '@/renderer/types/spreadsheet';
@@ -88,17 +88,8 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
             if (control !== null && kept !== null) {
                 cell.value = kept.value;
                 cell.cellType = control;
-            } else if (raw === '') {
-                cell.value = null;
-                cell.cellType = 'empty';
             } else {
-                const detected = detectType(raw);
-                cell.cellType = detected.type;
-
-                if (detected.numericValue !== null && detected.type !== 'text') cell.value = detected.numericValue;
-                else if (detected.type === 'boolean') cell.value = detected.rawInput.toLowerCase() === 'true';
-                else if (detected.type === 'text') cell.value = detected.rawInput;
-                else cell.value = raw;
+                Object.assign(cell, toTypedValue(raw));
             }
         }
 
@@ -107,16 +98,7 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
 
     function getDisplayValue(tableId: string, col: number, row: number): string {
         const cell = findCell(tableId, col, row);
-        if (cell === null) return '';
-
-        const raw = cell.formula !== undefined ? cell.computed : cell.value;
-        const cellType = cell.formula !== undefined ? (cell.computedType ?? cell.cellType) : cell.cellType;
-        const dp = cell.format?.decimalPlaces;
-
-        if (raw === null || raw === undefined) return '';
-        if (typeof raw === 'string' && raw.startsWith('#')) return raw;
-
-        return formatCellDisplay(raw, cellType, dp);
+        return cell === null ? '' : formatCellText(cell);
     }
 
     function getRawValue(tableId: string, col: number, row: number): string {
@@ -124,26 +106,21 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
         if (cell === null) return '';
         if (cell.formula !== undefined) return `=${cell.formula}`;
         if (cell.value === null) return '';
-        // A date is held as its serial; editing it should show the date, and
-        // committing that unchanged should read back the same date.
-        if (cell.cellType === 'date' && typeof cell.value === 'number') return formatDate(cell.value);
         if (cell.cellType === 'checkbox') return isCheckedValue(cell.value) ? 'TRUE' : 'FALSE';
+        if (typeof cell.value === 'number') return formatEditText(cell.value, cell.cellType);
         return String(cell.value);
     }
 
     function getCellType(tableId: string, col: number, row: number): CellDataType {
         const cell = findCell(tableId, col, row);
-        if (cell === null) return 'empty';
-        if (cell.formula !== undefined) return cell.computedType ?? cell.cellType;
-        return cell.cellType;
+        return cell === null ? 'empty' : toShownType(cell);
     }
 
     function getCellAlignment(tableId: string, col: number, row: number): 'left' | 'right' | 'center' {
         const cell = findCell(tableId, col, row);
         if (cell === null) return 'left';
         if (cell.format?.align !== undefined) return cell.format.align;
-        const cellType = cell.formula !== undefined ? (cell.computedType ?? cell.cellType) : cell.cellType;
-        return getTypeAlignment(cellType);
+        return getTypeAlignment(toShownType(cell));
     }
 
     function setCellType(tableId: string, col: number, row: number, newType: CellDataType): void {
@@ -239,6 +216,35 @@ export function createCells(state: SpreadsheetCoreState, deps: CellsDeps): Sprea
         removeCellNote,
         cellHasNote,
     };
+}
+
+/** The type a cell shows: a formula's is the type of its result. */
+export function toShownType(cell: Cell): CellDataType {
+    if (cell.formula !== undefined) return cell.computedType ?? cell.cellType;
+    return cell.cellType;
+}
+
+/** The text a cell shows, its formula's result formatted; an error such as `#REF!` as it is. */
+export function formatCellText(cell: Cell): string {
+    const raw = cell.formula !== undefined ? cell.computed : cell.value;
+    if (raw === null || raw === undefined) return '';
+    if (typeof raw === 'string' && raw.startsWith('#')) return raw;
+    return formatCellDisplay(raw, toShownType(cell), cell.format?.decimalPlaces);
+}
+
+/**
+ * What a cell holds for text typed into it, its type detected. Text starting
+ * with `=` is not read as a formula here. `options` read numbers and dates
+ * by a file's convention instead of the system's.
+ */
+export function toTypedValue(raw: string, options: DetectOptions = {}): Pick<Cell, 'value' | 'cellType'> {
+    if (raw === '') return { value: null, cellType: 'empty' };
+    const detected = detectType(raw, options);
+    if (detected.numericValue !== null && detected.type !== 'text') {
+        return { value: detected.numericValue, cellType: detected.type };
+    }
+    if (detected.type === 'text') return { value: detected.rawInput, cellType: 'text' };
+    return { value: raw, cellType: detected.type };
 }
 
 /**
